@@ -39,3 +39,17 @@ reports/
 # OS specific
 .DS_Store
 Thumbs.db
+
+# Node / frontend
+node_modules/
+.vite/
+web/dist/
+
+# Binaries and generated bundles (setup scripts download/build these)
+tools/sysmon/bin/
+tools/sysmon/internet_publish/*.zip
+*.exe
+
+# Local runtime databases
+*.db
+*.sqlite3
