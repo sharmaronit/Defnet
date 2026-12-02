@@ -83,7 +83,10 @@ if (-not $frontendUp) {
     Write-Host "[STARTED] Frontend window" -ForegroundColor Yellow
 } else { Write-Host "[FOUND] Frontend already listening on port $FrontendPort" -ForegroundColor Green }
 
-if (-not $NoBrowser) { Start-Process "http://127.0.0.1:$FrontendPort/" }
+if (-not $NoBrowser) {
+    try { Start-Process "http://127.0.0.1:$FrontendPort/" }
+    catch { Write-Host "[INFO] Could not open a browser; open http://127.0.0.1:$FrontendPort/ manually." -ForegroundColor DarkGray }
+}
 
 Write-Host "`nPress Ctrl+C to stop monitoring. Service windows remain open.`n" -ForegroundColor DarkGray
 try {
