@@ -117,7 +117,8 @@
 }
 
 /*
- * Colour roles (validated with the dataviz palette script, light and dark):
+ * The interface is black and white; colour is reserved for charts and graphs.
+ * Chart colour roles (validated with the dataviz palette script, light and dark):
  *   chart-1 indigo  defence, primary actions, neutral data series
  *   chart-2 rose    the attacker: attack success, attack routes
  *   chart-3 teal    live endpoint agents
@@ -127,122 +128,122 @@
  */
 :root {
   --radius: 10px;
-  --background: #f4f6fa;
+  --background: #fafafa;
   --card: #ffffff;
   --popover: #ffffff;
-  --pearl: #f7f9fc;
-  --muted: #eef2f7;
-  --chip: #dce2ea;
-  --border: #e3e8ef;
-  --hairline: #edf1f6;
-  --input: #d5dce6;
-  --foreground: #101828;
-  --card-foreground: #101828;
-  --popover-foreground: #101828;
-  --secondary: #f7f9fc;
-  --secondary-foreground: #344054;
-  --accent: #eef2ff;
-  --accent-foreground: #101828;
-  --muted-foreground: #5b6577;
+  --pearl: #f5f5f5;
+  --muted: #f0f0f0;
+  --chip: #e0e0e0;
+  --border: #e5e5e5;
+  --hairline: #efefef;
+  --input: #d4d4d4;
+  --foreground: #0a0a0a;
+  --card-foreground: #0a0a0a;
+  --popover-foreground: #0a0a0a;
+  --secondary: #f5f5f5;
+  --secondary-foreground: #262626;
+  --accent: #f5f5f5;
+  --accent-foreground: #0a0a0a;
+  --muted-foreground: #525252;
   --chart-1: #4f46e5;
   --chart-2: #e11d48;
   --chart-3: #0d9488;
   --chart-4: #d97706;
-  --chart-neutral: #94a3b8;
-  --chart-grid: #edf1f6;
-  --chart-axis: #cbd3de;
+  --chart-neutral: #a3a3a3;
+  --chart-grid: #efefef;
+  --chart-axis: #d4d4d4;
   --attack: #e11d48;
-  --defend: #4f46e5;
+  --defend: #0a0a0a;
   --live: #0f766e;
   --attention: #b45309;
-  --primary: var(--defend);
+  --primary: #0a0a0a;
   --primary-foreground: #ffffff;
-  --primary-focus: #4338ca;
-  --primary-on-dark: #c7d2fe;
+  --primary-focus: #262626;
+  --primary-on-dark: #e5e5e5;
   --destructive: var(--attack);
   --destructive-foreground: #ffffff;
   --success: var(--live);
   --warning: var(--attention);
-  --ring: var(--defend);
-  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.05), 0 1px 3px rgb(16 24 40 / 0.04);
+  --ring: #0a0a0a;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04);
   /* navy navigation, same in both themes */
-  --nav: #0f1b33;
-  --nav-foreground: #b8c3d9;
-  --nav-muted: #7c89a3;
-  --nav-active: #1d2b4a;
-  --nav-accent: #818cf8;
-  --tile: #101828;
-  --tile-2: #1d2939;
-  --tile-3: #0c111d;
+  --nav: #0a0a0a;
+  --nav-foreground: #a3a3a3;
+  --nav-muted: #737373;
+  --nav-active: #262626;
+  --nav-accent: #ffffff;
+  --tile: #0a0a0a;
+  --tile-2: #171717;
+  --tile-3: #000000;
   --tile-foreground: #ffffff;
-  --tile-muted: #98a2b3;
-  --void: #0c111d;
+  --tile-muted: #a3a3a3;
+  --void: #000000;
   --sidebar: var(--nav);
   --sidebar-foreground: var(--nav-foreground);
   --sidebar-muted: var(--nav-muted);
   --sidebar-accent: var(--nav-active);
-  --sidebar-border: #1d2b4a;
+  --sidebar-border: #262626;
   --map-canvas: #ffffff;
   --glass-surface: #ffffff;
 }
 
 .dark {
-  --background: #0f172a;
-  --card: #16213a;
-  --popover: #16213a;
-  --pearl: #1b2843;
-  --muted: #22304d;
-  --chip: #2c3b5a;
-  --border: #26344f;
-  --hairline: #1f2c47;
-  --input: #2c3b5a;
-  --foreground: #e6ebf3;
-  --card-foreground: #e6ebf3;
-  --popover-foreground: #e6ebf3;
-  --secondary: #1b2843;
-  --secondary-foreground: #c5cee0;
-  --accent: #22304d;
-  --accent-foreground: #e6ebf3;
-  --muted-foreground: #9aa7bd;
+  --background: #0a0a0a;
+  --card: #141414;
+  --popover: #141414;
+  --pearl: #1a1a1a;
+  --muted: #1f1f1f;
+  --chip: #2a2a2a;
+  --border: #262626;
+  --hairline: #1f1f1f;
+  --input: #333333;
+  --foreground: #fafafa;
+  --card-foreground: #fafafa;
+  --popover-foreground: #fafafa;
+  --secondary: #1a1a1a;
+  --secondary-foreground: #d4d4d4;
+  --accent: #1f1f1f;
+  --accent-foreground: #fafafa;
+  --muted-foreground: #a3a3a3;
   --chart-1: #6f78ee;
   --chart-2: #ee4d68;
   --chart-3: #0f9e8e;
   --chart-4: #d98a0a;
-  --chart-neutral: #64748b;
-  --chart-grid: #22304d;
-  --chart-axis: #3a4a6a;
+  --chart-neutral: #737373;
+  --chart-grid: #1f1f1f;
+  --chart-axis: #3a3a3a;
   --attack: #fb7185;
-  --defend: #a5b4fc;
+  --defend: #fafafa;
   --live: #2dd4bf;
   --attention: #fbbf24;
-  --primary: #5b63e6;
-  --primary-foreground: #ffffff;
-  --primary-focus: #4f56d8;
+  --primary: #fafafa;
+  --primary-foreground: #0a0a0a;
+  --primary-focus: #e5e5e5;
   --primary-on-dark: #c7d2fe;
   --destructive: var(--attack);
   --destructive-foreground: #1a0f12;
   --success: var(--live);
   --warning: var(--attention);
-  --ring: #8b93f5;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
-  --nav: #0b1426;
-  --nav-foreground: #b8c3d9;
-  --nav-muted: #7c89a3;
-  --nav-active: #1a2744;
-  --nav-accent: #818cf8;
-  --tile: #16213a;
-  --tile-2: #1b2843;
-  --tile-3: #111a2e;
-  --tile-foreground: #e6ebf3;
-  --tile-muted: #9aa7bd;
-  --void: #0b1426;
+  --ring: #fafafa;
+  --shadow-card: none;
+  --nav: #000000;
+  --nav-foreground: #a3a3a3;
+  --nav-muted: #737373;
+  --nav-active: #1f1f1f;
+  --nav-accent: #ffffff;
+  --tile: #141414;
+  --tile-2: #1a1a1a;
+  --tile-3: #0a0a0a;
+  --tile-foreground: #fafafa;
+  --tile-muted: #a3a3a3;
+  --void: #000000;
   --sidebar: var(--nav);
   --sidebar-foreground: var(--nav-foreground);
   --sidebar-muted: var(--nav-muted);
   --sidebar-accent: var(--nav-active);
-  --sidebar-border: #1a2744;
-  --map-canvas: #16213a;
-  --glass-surface: #16213a;
+  --sidebar-border: #1f1f1f;
+  --map-canvas: #141414;
+  --glass-surface: #141414;
 }
 
 @layer base {

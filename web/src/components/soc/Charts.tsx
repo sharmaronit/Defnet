@@ -99,11 +99,8 @@ export function StatTile({
     <div className="panel flex flex-col gap-3 p-5">
       <div className="flex items-center justify-between">
         <p className="text-[13px] font-medium text-muted-foreground">{label}</p>
-        <span
-          className="flex h-8 w-8 items-center justify-center rounded-lg"
-          style={{ backgroundColor: `color-mix(in oklab, ${accent} 14%, transparent)` }}
-        >
-          <Icon className="h-4 w-4" style={{ color: accent }} strokeWidth={2} />
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-foreground">
+          <Icon className="h-4 w-4" strokeWidth={1.8} />
         </span>
       </div>
       <div className="flex items-end justify-between gap-3">
@@ -313,7 +310,7 @@ export function HBars({ bars, color = "var(--chart-1)", max }: { bars: Bar[]; co
   return (
     <ul className="space-y-3.5">
       {bars.map((b) => (
-        <li key={b.label} className="grid grid-cols-[minmax(90px,140px)_1fr] items-center gap-3 text-[13px]" title={`${b.label}: ${b.display}${b.note ? `, ${b.note}` : ""}`}>
+        <li key={b.label} className="grid grid-cols-[minmax(100px,180px)_1fr] items-center gap-3 text-[13px]" title={`${b.label}: ${b.display}${b.note ? `, ${b.note}` : ""}`}>
           <span className="truncate text-foreground">{b.label}</span>
           <span className="flex items-center gap-2">
             <span className="h-3.5 min-w-[3px] rounded-r-[4px]" style={{ width: `${(b.value / top) * 82}%`, backgroundColor: color }} />

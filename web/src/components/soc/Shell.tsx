@@ -60,12 +60,12 @@ function DefendNetMark({ compact = false, onNav = true }: { compact?: boolean; o
   return (
     <span className="flex items-center gap-2.5">
       {/* three hosts and the attack route between them */}
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-chart-1">
+      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${onNav ? "bg-white" : "bg-foreground"}`}>
         <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M5 17 12 6l7 11" stroke="#fda4af" strokeWidth="2" strokeLinejoin="round" />
-          <circle cx="5" cy="17" r="2.6" fill="#ffffff" />
-          <circle cx="12" cy="6" r="2.6" fill="#ffffff" />
-          <circle cx="19" cy="17" r="2.6" fill="#ffffff" />
+          <path d="M5 17 12 6l7 11" stroke={onNav ? "#0a0a0a" : "var(--background)"} strokeWidth="2" strokeLinejoin="round" />
+          <circle cx="5" cy="17" r="2.6" fill={onNav ? "#0a0a0a" : "var(--background)"} />
+          <circle cx="12" cy="6" r="2.6" fill={onNav ? "#0a0a0a" : "var(--background)"} />
+          <circle cx="19" cy="17" r="2.6" fill={onNav ? "#0a0a0a" : "var(--background)"} />
         </svg>
       </span>
       {!compact && <span className={`defnet-wordmark text-[17px] ${onNav ? "text-white" : "text-foreground"}`}>DefendNet</span>}

@@ -1,16 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import {
-  buttonQuiet,
-  EmptyState,
-  Facts,
-  Headline,
-  Locked,
-  PageHeader,
-  Panel,
-  Shell,
-} from "@/components/soc/Shell";
-import { MiniMap } from "@/components/soc/MiniMap";
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Laptop, Lock, Radar, Search } from "lucide-react";
+import { buttonPrimary, buttonQuiet, EmptyState, Locked, PageHeader, Shell } from "@/components/soc/Shell";
+import { ChartCard, Donut, HBars, StatTile } from "@/components/soc/Charts";
+import { NetworkFlow } from "@/components/soc/NetworkFlow";
 import {
   useEndpointCommand,
   useEndpoints,
@@ -26,11 +19,7 @@ export const Route = createFileRoute("/telemetry")({
   head: () => ({
     meta: [
       { title: "Endpoints — DefendNet" },
-      {
-        name: "description",
-        content:
-          "Laptops running a DefendNet agent, their detections, and authenticated response actions.",
-      },
+      { name: "description", content: "Laptops running a DefendNet agent, their detections, and authenticated response actions." },
     ],
   }),
   component: Telemetry,
@@ -38,10 +27,33 @@ export const Route = createFileRoute("/telemetry")({
 
 const TOPOLOGY = "enterprise_20n";
 const ATTENTION_STATES = ["warning", "compromised", "critical", "affected"];
+const KEY_STORE = "defendnet-response-key";
+
+type Status = "detection" | "attention" | "quarantined" | "reporting" | "offline";
+const STATUS: Record<Status, { label: string; color: string }> = {
+  detection: { label: "Detection", color: "var(--chart-2)" },
+  attention: { label: "Needs attention", color: "var(--chart-4)" },
+  quarantined: { label: "Quarantined", color: "var(--chart-1)" },
+  reporting: { label: "Reporting", color: "var(--chart-3)" },
+  offline: { label: "Offline", color: "var(--chart-neutral)" },
+};
+
+function statusOf(e: EndpointAgent): Status {
+  if (e.quarantined) return "quarantined";
+  if (e.security_state === "compromised" || e.security_state === "affected") return "detection";
+  if (ATTENTION_STATES.includes(e.security_state ?? "")) return "attention";
+  return e.status === "active" ? "reporting" : "offline";
+}
 
 function isSimulatedDetection(event: TelemetryEvent) {
   const raw = event.raw ?? {};
   return raw["simulated_detection"] === true || raw["provenance"] === "safe_local_simulator";
+}
+
+function eventLabel(event: TelemetryEvent) {
+  if (event.event_type === "malware_detected") return isSimulatedDetection(event) ? "Demo detection (harmless)" : "Defender detection";
+  const text = event.event_type.replaceAll("_", " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function eventEvidence(event: TelemetryEvent) {
@@ -49,15 +61,7 @@ function eventEvidence(event: TelemetryEvent) {
   const threat = typeof raw["threat_name"] === "string" ? raw["threat_name"] : null;
   const path = typeof raw["path"] === "string" ? raw["path"] : null;
   if (threat && path) return `${threat}, ${path}`;
-  return threat ?? path ?? `${event.source_node} to ${event.target_node}`;
-}
-
-function eventLabel(event: TelemetryEvent) {
-  if (event.event_type === "malware_detected") {
-    return isSimulatedDetection(event) ? "Demo detection (harmless)" : "Defender detection";
-  }
-  const text = event.event_type.replaceAll("_", " ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return threat ?? path ?? `to ${event.target_node}`;
 }
 
 function ageLabel(seconds: number | null | undefined) {
@@ -67,31 +71,116 @@ function ageLabel(seconds: number | null | undefined) {
   return `${Math.round(seconds / 3600)} h ago`;
 }
 
-function agentKind(endpoint: EndpointAgent) {
-  const mode = endpoint.metadata["telemetry_mode"];
+function agentKind(e: EndpointAgent) {
+  const mode = e.metadata["telemetry_mode"];
   if (mode === "sysmon_forwarder") return "Sysmon forwarder";
   if (mode === "defender_polling") return "Defender agent";
   if (mode === "heartbeat_only") return "Heartbeat only";
   return "Agent";
 }
 
-function statusOf(endpoint: EndpointAgent): { label: string; dot: string; text: string } {
-  if (endpoint.quarantined) return { label: "Quarantined", dot: "bg-defend", text: "text-defend" };
-  if (endpoint.security_state === "compromised" || endpoint.security_state === "affected")
-    return { label: "Detection", dot: "bg-attack", text: "text-attack" };
-  if (ATTENTION_STATES.includes(endpoint.security_state ?? ""))
-    return { label: "Needs attention", dot: "bg-attention", text: "text-attention" };
-  if (endpoint.status === "active")
-    return { label: "Reporting", dot: "bg-live", text: "text-live" };
-  return { label: "Offline", dot: "bg-muted-foreground", text: "text-muted-foreground" };
+function StatusDot({ status }: { status: Status }) {
+  return <i className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: STATUS[status].color }} aria-hidden="true" />;
 }
+
+// ------------------------------------------------------------ action dialog
+
+type PendingAction = {
+  title: string;
+  explain: string;
+  confirm: string;
+  run: (key: string, reason: string) => Promise<unknown>;
+};
+
+function ActionDialog({ action, onClose }: { action: PendingAction; onClose: () => void }) {
+  const [key, setKey] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      setKey(window.sessionStorage.getItem(KEY_STORE) ?? "");
+    } catch {
+      /* not remembered */
+    }
+  }, []);
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action.run(key.trim(), reason.trim());
+      try {
+        window.sessionStorage.setItem(KEY_STORE, key.trim());
+      } catch {
+        /* not remembered */
+      }
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      role="presentation"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div role="dialog" aria-modal="true" aria-labelledby="action-title" className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-xl">
+        <h2 id="action-title" className="text-[18px] font-semibold">
+          {action.title}
+        </h2>
+        <p className="mt-1 text-[14px] text-muted-foreground">{action.explain}</p>
+        <label className="mt-5 block text-[13px] font-medium">
+          Reason
+          <input
+            autoFocus
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Saved in the audit log"
+            className="mt-1 block w-full rounded-md border border-input bg-card px-3 py-2 text-[14px] font-normal"
+          />
+        </label>
+        <label className="mt-3 block text-[13px] font-medium">
+          Response key
+          <input
+            type="password"
+            autoComplete="off"
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+            placeholder="Architect or analyst key"
+            className="mt-1 block w-full rounded-md border border-input bg-card px-3 py-2 text-[14px] font-normal"
+          />
+          <span className="mt-1 block text-[12px] font-normal text-muted-foreground">
+            Remembered until you close this browser tab. The server decides your role from it.
+          </span>
+        </label>
+        {error && <p className="mt-3 text-[13px] text-attack">{error}</p>}
+        <div className="mt-6 flex justify-end gap-2">
+          <button onClick={onClose} className={buttonQuiet}>
+            Cancel
+          </button>
+          <button disabled={busy || reason.length < 3 || !key.trim()} onClick={submit} className={buttonPrimary}>
+            {busy ? "Sending…" : action.confirm}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- page
 
 function Telemetry() {
   const { role } = useRole();
   const allowedToRespond = can.respondToEndpoint(role);
   const [live, setLive] = useState(true);
-  const [responseKey, setResponseKey] = useState("");
-  const [reason, setReason] = useState("");
+  const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingAction | null>(null);
 
   const endpointQuery = useEndpoints(TOPOLOGY, live);
   const eventQuery = useTelemetryEvents(TOPOLOGY, live);
@@ -101,341 +190,298 @@ function Telemetry() {
   const serverLink = useServerLink();
 
   const endpoints = endpointQuery.data?.endpoints ?? [];
-  const registeredEndpointIds = new Set(endpoints.map((endpoint) => endpoint.endpoint_id));
-  const events = (eventQuery.data?.events ?? []).filter((event) =>
-    registeredEndpointIds.has(event.source_node),
-  );
-  const detections = events.filter((event) => event.event_type === "malware_detected");
+  const ids = new Set(endpoints.map((e) => e.endpoint_id));
+  const events = (eventQuery.data?.events ?? []).filter((e) => ids.has(e.source_node));
+  const detections = events.filter((e) => e.event_type === "malware_detected");
   const demoDetections = detections.filter(isSimulatedDetection).length;
-  const defenderDetections = detections.length - demoDetections;
-  const quarantinedCount = endpoints.filter((endpoint) => endpoint.quarantined).length;
-  const attention = endpoints.filter((endpoint) =>
-    ATTENTION_STATES.includes(endpoint.security_state ?? "healthy"),
-  );
-  const activeCount = endpoints.filter((endpoint) => endpoint.status === "active").length;
-  const loadError = endpointQuery.error || eventQuery.error;
-  const reasonOk = reason.trim().length >= 3;
-  const keyOk = responseKey.trim().length > 0;
-  const actionError = command.error || resolveIncident.error || serverLink.error;
-  const observedNodes = observed.data?.nodes ?? [];
-  const observedEdges = observed.data?.edges ?? [];
-  const sorted = [...endpoints].sort(
-    (a, b) =>
-      Number(ATTENTION_STATES.includes(b.security_state ?? "")) -
-      Number(ATTENTION_STATES.includes(a.security_state ?? "")),
-  );
+  const order: Status[] = ["detection", "attention", "quarantined", "reporting", "offline"];
+  const sorted = [...endpoints].sort((a, b) => order.indexOf(statusOf(a)) - order.indexOf(statusOf(b)));
+  const filtered = sorted.filter((e) => `${e.hostname} ${e.endpoint_id} ${e.ip_address ?? ""}`.toLowerCase().includes(query.toLowerCase()));
+  const selected = endpoints.find((e) => e.endpoint_id === selectedId) ?? sorted[0] ?? null;
+  const selectedEvents = selected ? events.filter((e) => e.source_node === selected.endpoint_id) : [];
 
-  const requestAction = (endpoint: EndpointAgent, action: "quarantine" | "restore") => {
-    const verb =
-      action === "quarantine" ? "block the protected ports on" : "reopen the protected ports on";
-    if (
-      !window.confirm(
-        `Send a ${action} command to ${endpoint.hostname}? This will ${verb} the laptop.`,
-      )
-    )
-      return;
-    command.mutate({
-      endpointId: endpoint.endpoint_id,
-      action,
-      reason,
-      requestedBy: role,
-      responseKey,
-    });
+  const counts = order.map((s) => ({ status: s, n: endpoints.filter((e) => statusOf(e) === s).length }));
+  const eventTypes = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const e of events) m.set(eventLabel(e), (m.get(eventLabel(e)) ?? 0) + 1);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  }, [events]);
+  const loadError = endpointQuery.error || eventQuery.error;
+  const attention = counts[0]!.n + counts[1]!.n;
+  const reporting = endpoints.filter((e) => e.status === "active").length;
+
+  const quarantineAction = (e: EndpointAgent): PendingAction => {
+    const lift = e.quarantined;
+    return {
+      title: lift ? `Lift quarantine on ${e.hostname}` : `Quarantine ${e.hostname}`,
+      explain: lift
+        ? "The laptop reopens its protected ports once it confirms the command."
+        : "The laptop blocks its protected ports (SMB, RDP and others) with Windows Firewall rules once it confirms the command.",
+      confirm: lift ? "Lift quarantine" : "Quarantine laptop",
+      run: (key, reason) =>
+        command.mutateAsync({ endpointId: e.endpoint_id, action: lift ? "restore" : "quarantine", reason, requestedBy: role, responseKey: key }),
+    };
   };
 
   return (
     <Shell>
-      <div className="space-y-8">
+      <div className="space-y-6">
         <PageHeader
           source="live"
           sourceDetail={live ? "Live data, refreshed every 3 seconds" : "Live updates paused"}
           title="Endpoints"
           description="Laptops running a DefendNet agent, what they detected, and the response actions you can take on them."
           actions={
-            <button onClick={() => setLive((current) => !current)} className={buttonQuiet}>
+            <button onClick={() => setLive((v) => !v)} className={buttonQuiet}>
               {live ? "Pause updates" : "Resume updates"}
             </button>
           }
         />
 
-        {(loadError || actionError) && (
-          <p role="alert" className="border-l-[3px] border-attack pl-4 text-attack">
-            {loadError
-              ? `Live data unavailable: ${loadError.message}`
-              : `Action failed: ${actionError?.message}`}
-          </p>
-        )}
+        {loadError && <p role="alert" className="text-attack">Live data unavailable: {loadError.message}</p>}
 
-        {endpoints.length > 0 && (
-          <Headline tone={attention.length ? "destructive" : "primary"}>
-            {attention.length
-              ? `${attention.length} of ${endpoints.length} laptops need attention: ${attention.map((e) => e.hostname).join(", ")}.`
-              : `All ${endpoints.length} laptops are healthy; ${activeCount} reported in the last 30 seconds.`}
-          </Headline>
-        )}
-
-        {endpoints.length > 0 && (
-          <Facts
-            items={[
-              {
-                label: "Laptops",
-                value: String(endpoints.length),
-                note: `${activeCount} reporting now`,
-                tone: activeCount ? "live" : "plain",
-              },
-              {
-                label: "Need attention",
-                value: String(attention.length),
-                tone: attention.length ? "attention" : "plain",
-              },
-              {
-                label: "Detections",
-                value: String(detections.length),
-                note: `${defenderDetections} from Defender, ${demoDetections} harmless demo`,
-                tone: defenderDetections ? "attack" : "plain",
-              },
-              {
-                label: "Quarantined",
-                value: String(quarantinedCount),
-                note: "confirmed by the laptop",
-                tone: quarantinedCount ? "defend" : "plain",
-              },
-            ]}
-          />
-        )}
-
-        <Panel title="Laptops">
-          {allowedToRespond ? (
-            <div className="grid gap-4 border-b border-hairline bg-pearl px-5 py-4 md:grid-cols-2">
-              <label className="text-[13px] text-muted-foreground">
-                Response key
-                <input
-                  type="password"
-                  autoComplete="off"
-                  value={responseKey}
-                  onChange={(event) => setResponseKey(event.target.value)}
-                  placeholder="Architect or analyst key"
-                  className="mt-1 block w-full rounded-md border border-border bg-card px-3 py-2 text-[14px] text-foreground"
-                />
-                <span className="mt-1 block text-[12px]">
-                  Needed for every action. The server decides your role from this key.
-                </span>
-              </label>
-              <label className="text-[13px] text-muted-foreground">
-                Reason, saved in the audit log
-                <input
-                  value={reason}
-                  onChange={(event) => setReason(event.target.value)}
-                  placeholder="For example: Defender flagged a trojan on this laptop"
-                  className="mt-1 block w-full rounded-md border border-border bg-card px-3 py-2 text-[14px] text-foreground"
-                />
-              </label>
-            </div>
-          ) : (
-            <div className="border-b border-hairline px-5 py-4">
-              <Locked>
-                Response actions are available to the SOC Analyst and Security Architect roles.
-              </Locked>
-            </div>
-          )}
-
-          {endpoints.length === 0 ? (
+        {endpoints.length === 0 ? (
+          <section className="panel">
             <EmptyState title="No laptop has connected to this server yet.">
-              For a harmless demo detection, run DefendNet-Judges-Virus-Demo.zip (Windows) or
-              DefendNet-Mac-Judges-Demo.zip (Mac) from tools\endpoint_heartbeat\dist. To demonstrate
-              quarantine, install the Sysmon forwarder bundle on a Windows laptop.
+              For a harmless demo detection, run DefendNet-Judges-Virus-Demo.zip (Windows) or DefendNet-Mac-Judges-Demo.zip (Mac) from
+              tools\endpoint_heartbeat\dist. To demonstrate quarantine, install the Sysmon forwarder bundle on a Windows laptop.
             </EmptyState>
-          ) : (
-            <ul className="divide-y divide-hairline">
-              {sorted.map((endpoint) => {
-                const status = statusOf(endpoint);
-                const actionPending =
-                  endpoint.latest_command &&
-                  ["pending", "delivered"].includes(endpoint.latest_command.status);
-                // Same rule as the server: agents that report response_capable=false cannot be quarantined.
-                const responseCapable = endpoint.metadata["response_capable"] !== false;
-                const needsAttention = ATTENTION_STATES.includes(endpoint.security_state ?? "");
-                const canAct = allowedToRespond && keyOk && reasonOk;
-                return (
-                  <li key={endpoint.endpoint_id} className="px-5 py-4">
-                    <div className="grid items-start gap-x-6 gap-y-2 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-                      <div className="min-w-0">
-                        <p className="flex items-center gap-2 text-[15px] font-medium">
-                          <i
-                            className={`inline-block h-2 w-2 shrink-0 rounded-full ${status.dot}`}
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">{endpoint.hostname}</span>
-                        </p>
-                        <p className={`mt-0.5 pl-4 text-[13px] ${status.text}`}>{status.label}</p>
-                      </div>
-                      <div className="text-[13px] text-muted-foreground">
-                        <p className="text-foreground">{agentKind(endpoint)}</p>
-                        <p>{endpoint.platform || "Unknown platform"}</p>
-                      </div>
-                      <div className="text-[13px] text-muted-foreground">
-                        <p>Last seen {ageLabel(endpoint.seconds_since_last_seen)}</p>
-                        <p>
-                          {endpoint.threat_count} detection{endpoint.threat_count === 1 ? "" : "s"}
-                          {endpoint.ip_address ? `, ${endpoint.ip_address}` : ""}
-                        </p>
-                      </div>
-                      {allowedToRespond && (
-                        <div className="flex flex-wrap gap-2 md:justify-end">
-                          {needsAttention && (
-                            <button
-                              disabled={!canAct || serverLink.isPending}
-                              onClick={() =>
-                                serverLink.mutate({
-                                  endpointId: endpoint.endpoint_id,
-                                  disconnected: !endpoint.server_link_disconnected,
-                                  requestedBy: role,
-                                  reason,
-                                  responseKey,
-                                })
-                              }
-                              className={buttonQuiet}
-                            >
-                              {endpoint.server_link_disconnected
-                                ? "Reconnect to server"
-                                : "Disconnect from server"}
-                            </button>
-                          )}
-                          {responseCapable ? (
-                            <button
-                              disabled={
-                                !canAct ||
-                                !!actionPending ||
-                                command.isPending ||
-                                endpoint.status !== "active"
-                              }
-                              onClick={() =>
-                                requestAction(
-                                  endpoint,
-                                  endpoint.quarantined ? "restore" : "quarantine",
-                                )
-                              }
-                              className={buttonQuiet}
-                            >
-                              {actionPending
-                                ? "Waiting for the laptop"
-                                : endpoint.quarantined
-                                  ? "Lift quarantine"
-                                  : "Quarantine"}
-                            </button>
-                          ) : (
-                            <span className="py-2 text-[13px] text-muted-foreground">
-                              Heartbeat only, can't quarantine
+          </section>
+        ) : (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <StatTile label="Laptops reporting" value={`${reporting} of ${endpoints.length}`} note="heartbeat in the last 30 seconds" icon={Laptop} />
+              <StatTile label="Need attention" value={String(attention)} note="detections or warnings" icon={AlertTriangle} />
+              <StatTile
+                label="Detections"
+                value={String(detections.length)}
+                note={`${detections.length - demoDetections} from Defender, ${demoDetections} harmless demo`}
+                icon={Radar}
+              />
+              <StatTile label="Quarantined" value={String(counts[2]!.n)} note="confirmed by the laptop" icon={Lock} />
+            </div>
+
+            {/* ------------------------------------------------ split view */}
+            <div className="grid gap-4 xl:grid-cols-[minmax(280px,0.9fr)_minmax(0,1.6fr)]">
+              <section className="panel flex flex-col">
+                <div className="border-b border-border p-3">
+                  <label className="relative block">
+                    <span className="sr-only">Search laptops</span>
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Search by name or IP"
+                      className="w-full rounded-md border border-input bg-card py-2 pl-9 pr-3 text-[14px]"
+                    />
+                  </label>
+                </div>
+                <ul className="max-h-[460px] flex-1 divide-y divide-hairline overflow-y-auto" aria-label="Laptops">
+                  {filtered.map((e) => {
+                    const st = statusOf(e);
+                    const active = selected?.endpoint_id === e.endpoint_id;
+                    return (
+                      <li key={e.endpoint_id}>
+                        <button
+                          onClick={() => setSelectedId(e.endpoint_id)}
+                          aria-current={active ? "true" : undefined}
+                          className={`flex w-full items-center gap-3 px-4 py-3 text-left ${active ? "bg-muted" : "hover:bg-pearl"}`}
+                        >
+                          <StatusDot status={st} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[14px] font-medium">{e.hostname}</span>
+                            <span className="block truncate text-[12px] text-muted-foreground">
+                              {STATUS[st].label}, {agentKind(e).toLowerCase()}
                             </span>
-                          )}
-                        </div>
-                      )}
+                          </span>
+                          <span className="shrink-0 text-[12px] text-muted-foreground">{ageLabel(e.seconds_since_last_seen)}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                  {filtered.length === 0 && <li className="px-4 py-6 text-[13px] text-muted-foreground">No laptop matches “{query}”.</li>}
+                </ul>
+              </section>
+
+              {selected && (
+                <section className="panel p-6" aria-label={`${selected.hostname} details`}>
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                      <h2 className="text-[22px] font-semibold">{selected.hostname}</h2>
+                      <p className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground">
+                        <StatusDot status={statusOf(selected)} />
+                        {STATUS[statusOf(selected)].label}, last seen {ageLabel(selected.seconds_since_last_seen)}
+                      </p>
                     </div>
-                    {endpoint.latest_incident && (
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-l-[3px] border-attack pl-4 text-[13px]">
-                        <p>
-                          <span className="font-medium text-attack">
-                            {endpoint.latest_incident.source === "simulated"
-                              ? "Harmless demo detection"
-                              : "Microsoft Defender detection"}
-                          </span>
-                          <span className="text-muted-foreground">
-                            : {endpoint.latest_incident.summary}
-                          </span>
-                        </p>
-                        {allowedToRespond && (
+                    {allowedToRespond && (
+                      <div className="flex flex-wrap gap-2">
+                        {ATTENTION_STATES.includes(selected.security_state ?? "") && (
                           <button
-                            disabled={!canAct || resolveIncident.isPending}
+                            className={buttonQuiet}
                             onClick={() =>
-                              resolveIncident.mutate({
-                                incidentId: endpoint.latest_incident!.incident_id,
-                                resolvedBy: role,
-                                reason,
-                                responseKey,
+                              setPending({
+                                title: selected.server_link_disconnected ? `Reconnect ${selected.hostname}` : `Disconnect ${selected.hostname}`,
+                                explain: selected.server_link_disconnected
+                                  ? "The laptop's link to the DefendNet server is restored."
+                                  : "The laptop's link to the DefendNet server is cut so it cannot reach the server network.",
+                                confirm: selected.server_link_disconnected ? "Reconnect" : "Disconnect",
+                                run: (key, reason) =>
+                                  serverLink.mutateAsync({
+                                    endpointId: selected.endpoint_id,
+                                    disconnected: !selected.server_link_disconnected,
+                                    requestedBy: role,
+                                    reason,
+                                    responseKey: key,
+                                  }),
                               })
                             }
-                            className={buttonQuiet}
                           >
-                            Mark resolved
+                            {selected.server_link_disconnected ? "Reconnect to server" : "Disconnect from server"}
                           </button>
+                        )}
+                        {selected.metadata["response_capable"] !== false ? (
+                          <button
+                            className={buttonPrimary}
+                            disabled={
+                              selected.status !== "active" ||
+                              (!!selected.latest_command && ["pending", "delivered"].includes(selected.latest_command.status))
+                            }
+                            onClick={() => setPending(quarantineAction(selected))}
+                          >
+                            {selected.latest_command && ["pending", "delivered"].includes(selected.latest_command.status)
+                              ? "Waiting for the laptop"
+                              : selected.quarantined
+                                ? "Lift quarantine"
+                                : "Quarantine"}
+                          </button>
+                        ) : (
+                          <span className="self-center text-[13px] text-muted-foreground">Heartbeat-only agent, can't be quarantined</span>
                         )}
                       </div>
                     )}
-                    {endpoint.latest_command && (
-                      <p className="mt-2 text-[13px] text-muted-foreground">
-                        Last command: {endpoint.latest_command.action},{" "}
-                        {endpoint.latest_command.status}
-                        {endpoint.latest_command.error_message
-                          ? ` (${endpoint.latest_command.error_message})`
-                          : ""}
-                      </p>
-                    )}
-                    {endpoint.last_error && (
-                      <p className="mt-2 text-[13px] text-attack">
-                        Agent error: {endpoint.last_error}
-                      </p>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {allowedToRespond && endpoints.length > 0 && (!keyOk || !reasonOk) && (
-            <p className="border-t border-hairline px-5 py-2.5 text-[13px] text-muted-foreground">
-              Enter the response key and a reason above to enable the actions.
-            </p>
-          )}
-        </Panel>
+                  </div>
 
-        <div className="grid gap-8 xl:grid-cols-2">
-          <Panel title="Recent events">
-            <div className="max-h-[440px] overflow-y-auto">
-              {events.length === 0 && (
-                <p className="px-5 py-6 text-muted-foreground">No events received yet.</p>
-              )}
-              <ul className="divide-y divide-hairline">
-                {events.map((event) => {
-                  const detection = event.event_type === "malware_detected";
-                  return (
-                    <li
-                      key={`${event.source_node}-${event.event_id}`}
-                      className="px-5 py-3 text-[13px]"
-                    >
-                      <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <span
-                          className={
-                            detection && !isSimulatedDetection(event)
-                              ? "font-medium text-attack"
-                              : "font-medium"
+                  <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 text-[14px] md:grid-cols-4">
+                    {[
+                      ["Agent", agentKind(selected)],
+                      ["Platform", selected.platform || "Unknown"],
+                      ["IP address", selected.ip_address || "Unknown"],
+                      ["Detections", String(selected.threat_count)],
+                    ].map(([k, v]) => (
+                      <div key={k}>
+                        <dt className="text-[12px] text-muted-foreground">{k}</dt>
+                        <dd className="mt-0.5 truncate">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+
+                  {selected.latest_incident && (
+                    <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-pearl p-4">
+                      <div className="text-[14px]">
+                        <p className="flex items-center gap-2 font-medium">
+                          <StatusDot status="detection" />
+                          {selected.latest_incident.source === "simulated" ? "Harmless demo detection" : "Microsoft Defender detection"}
+                        </p>
+                        <p className="mt-0.5 text-muted-foreground">{selected.latest_incident.summary}</p>
+                      </div>
+                      {allowedToRespond && (
+                        <button
+                          className={buttonQuiet}
+                          onClick={() =>
+                            setPending({
+                              title: "Mark the incident resolved",
+                              explain: "The laptop returns to healthy unless a new detection arrives.",
+                              confirm: "Mark resolved",
+                              run: (key, reason) =>
+                                resolveIncident.mutateAsync({
+                                  incidentId: selected.latest_incident!.incident_id,
+                                  resolvedBy: role,
+                                  reason,
+                                  responseKey: key,
+                                }),
+                            })
                           }
                         >
-                          {eventLabel(event)}
+                          Mark resolved
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {!allowedToRespond && (
+                    <div className="mt-6">
+                      <Locked>Response actions are available to the SOC Analyst and Security Architect roles.</Locked>
+                    </div>
+                  )}
+
+                  <h3 className="mt-7 text-[14px] font-semibold">Recent events from this laptop</h3>
+                  <ul className="mt-2 max-h-[220px] divide-y divide-hairline overflow-y-auto text-[13px]">
+                    {selectedEvents.length === 0 && <li className="py-3 text-muted-foreground">No events yet.</li>}
+                    {selectedEvents.slice(0, 20).map((ev) => (
+                      <li key={ev.event_id} className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
+                        <span>
+                          <span className={ev.event_type === "malware_detected" ? "font-medium" : ""}>{eventLabel(ev)}</span>
+                          <span className="text-muted-foreground">: {eventEvidence(ev)}</span>
                         </span>
-                        <time className="text-[12px] text-muted-foreground">
-                          {new Date(event.timestamp).toLocaleString()}
-                        </time>
-                      </div>
-                      <p className="mt-0.5 text-muted-foreground">
-                        {event.source_node}: {eventEvidence(event)}
-                      </p>
-                    </li>
-                  );
-                })}
-              </ul>
+                        <time className="text-[12px] text-muted-foreground">{new Date(ev.timestamp).toLocaleString()}</time>
+                      </li>
+                    ))}
+                  </ul>
+                  {selected.latest_command && (
+                    <p className="mt-4 text-[13px] text-muted-foreground">
+                      Last command: {selected.latest_command.action}, {selected.latest_command.status}
+                      {selected.latest_command.error_message ? ` (${selected.latest_command.error_message})` : ""}
+                    </p>
+                  )}
+                </section>
+              )}
             </div>
-          </Panel>
-          <Panel title="Connections the agents have seen">
-            {observedEdges.length === 0 ? (
-              <EmptyState title="No connections observed yet.">
-                The Sysmon forwarder and the Defender agent report the network connections they see.
-                Heartbeat-only agents do not.
-              </EmptyState>
-            ) : (
-              <MiniMap nodes={observedNodes} edges={observedEdges} height={380} layout="circular" />
-            )}
-          </Panel>
-        </div>
+
+            {/* ---------------------------------------------------- charts */}
+            <div className="grid gap-4 xl:grid-cols-2">
+              <ChartCard
+                title="Laptop status"
+                subtitle={`${endpoints.length} laptops`}
+                table={[["Status", "Laptops"], ...counts.map((c) => [STATUS[c.status].label, String(c.n)])]}
+              >
+                <Donut
+                  centerLabel="Laptop status"
+                  slices={counts
+                    .filter((c) => c.n > 0)
+                    .map((c) => ({ label: STATUS[c.status].label, short: STATUS[c.status].label.toLowerCase(), value: c.n, color: STATUS[c.status].color }))}
+                />
+              </ChartCard>
+              <ChartCard
+                title="Event types"
+                subtitle={`${events.length} events received`}
+                table={[["Event type", "Events"], ...eventTypes.map(([k, v]) => [k, String(v)])]}
+              >
+                {eventTypes.length === 0 ? (
+                  <p className="text-[13px] text-muted-foreground">No events received yet.</p>
+                ) : (
+                  <HBars color="var(--chart-1)" bars={eventTypes.map(([k, v]) => ({ label: k, value: v, display: String(v) }))} />
+                )}
+              </ChartCard>
+            </div>
+          </>
+        )}
+
+        <ChartCard title="Connections the agents have seen" subtitle="Network connections reported by the Sysmon forwarder and the Defender agent">
+          {(observed.data?.edges ?? []).length === 0 ? (
+            <p className="text-[13px] text-muted-foreground">
+              No connections observed yet. Heartbeat-only agents (the Mac agent and the Windows heartbeat agent) don't report connections.
+            </p>
+          ) : (
+            <NetworkFlow
+              nodes={observed.data?.nodes ?? []}
+              edges={observed.data?.edges ?? []}
+              rootIds={endpoints.map((e) => e.endpoint_id)}
+              columnTitles={["Laptops with an agent", "Seen talking to", "Further connections"]}
+              legend={false}
+            />
+          )}
+        </ChartCard>
       </div>
+      {pending && <ActionDialog action={pending} onClose={() => setPending(null)} />}
     </Shell>
   );
 }
