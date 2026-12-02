@@ -10,78 +10,57 @@ import {
   Crosshair,
   Wrench,
   Radio,
-  UserCircle,
   Menu,
   X,
-  ChevronDown,
+  FlaskConical,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ROLES, useRole, type Role } from "@/lib/rbac";
 import { useTheme } from "@/lib/theme";
-import { useAppMode } from "@/lib/app-mode";
 import * as api from "@/lib/api";
 
-const NAV: Array<{ to: string; label: string; hint: string; group: string; icon: LucideIcon }> = [
+type NavItem = { to: string; label: string; hint: string; icon: LucideIcon };
+type NavGroup = { id: "live" | "simulate" | "fix"; label: string; items: NavItem[] };
+
+/** Navigation follows the workflow: watch live, simulate, then fix. */
+export const NAV_GROUPS: NavGroup[] = [
   {
-    to: "/",
-    label: "Executive Overview",
-    hint: "Posture & risk",
-    group: "Operations",
-    icon: LayoutDashboard,
+    id: "live",
+    label: "Live",
+    items: [
+      { to: "/", label: "Overview", hint: "Live posture and latest simulation", icon: LayoutDashboard },
+      { to: "/telemetry", label: "Endpoints", hint: "Agents, detections, response", icon: Radio },
+    ],
   },
   {
-    to: "/topology",
-    label: "Asset Topology",
-    hint: "Inventory & segments",
-    group: "Operations",
-    icon: Network,
+    id: "simulate",
+    label: "Simulate",
+    items: [
+      { to: "/topology", label: "Digital twin", hint: "Modeled network and CVEs", icon: Network },
+      { to: "/simulation", label: "Attack replay", hint: "Run and replay the world model", icon: Crosshair },
+      { to: "/exposure", label: "Exposure", hint: "Attack paths and chokepoints", icon: ShieldAlert },
+    ],
   },
   {
-    to: "/telemetry",
-    label: "Telemetry",
-    hint: "Live ingestion",
-    group: "Operations",
-    icon: Radio,
-  },
-  {
-    to: "/exposure",
-    label: "Exposure Analysis",
-    hint: "Paths & findings",
-    group: "Analysis",
-    icon: ShieldAlert,
-  },
-  {
-    to: "/simulation",
-    label: "Attack Simulation",
-    hint: "Episode replay",
-    group: "Analysis",
-    icon: Crosshair,
-  },
-  {
-    to: "/patches",
-    label: "Patch ROI",
-    hint: "Prioritized actions",
-    group: "Analysis",
-    icon: Wrench,
+    id: "fix",
+    label: "Fix",
+    items: [
+      { to: "/patches", label: "Patch priorities", hint: "Simulation rank vs CVSS rank", icon: Wrench },
+      { to: "/benchmark", label: "Benchmark", hint: "Does it beat CVSS?", icon: FlaskConical },
+    ],
   },
 ];
 
-function DefNetMark() {
+function DefendNetMark() {
   return (
     <span className="flex items-center gap-2.5">
       <svg className="h-8 w-8 shrink-0" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <path d="M32 4 56 18v28L32 60 8 46V18L32 4Z" className="fill-neutral-950 dark:fill-neutral-100" />
+        <path d="M32 12 49 22v20L32 52 15 42V22L32 12Z" className="fill-white dark:fill-neutral-900" />
         <path
-          d="M32 4 56 18v28L32 60 8 46V18L32 4Z"
-          className="fill-neutral-950 dark:fill-neutral-100"
-        />
-        <path
-          d="M32 12 49 22v20L32 52 15 42V22L32 12Z"
-          className="fill-white dark:fill-neutral-900"
-        />
-        <path
-          d="m22 34 13-10 2 19-15-9Zm13-10 0 0m2 19 0 0"
+          d="m22 34 13-10 2 19-15-9Z"
           className="stroke-neutral-800 dark:stroke-neutral-300"
           strokeWidth="3.2"
           strokeLinecap="round"
@@ -90,24 +69,82 @@ function DefNetMark() {
         <circle cx="22" cy="34" r="5.4" className="fill-neutral-950 dark:fill-neutral-100" />
         <circle cx="35" cy="24" r="4.5" className="fill-neutral-600 dark:fill-neutral-400" />
         <circle cx="37" cy="43" r="4.5" className="fill-neutral-700 dark:fill-neutral-300" />
-        <path
-          d="m51 25 9 7-9 7"
-          className="stroke-neutral-500 dark:stroke-neutral-400"
-          strokeWidth="4"
-          strokeLinecap="square"
-          strokeLinejoin="miter"
-        />
       </svg>
-      <span className="defnet-wordmark text-[13px]">DefNet</span>
+      <span className="defnet-wordmark text-[14px]">DefendNet</span>
     </span>
   );
 }
 
-const ROLE_NAV: Record<Role, string[]> = {
-  executive: ["/", "/exposure", "/patches"],
-  architect: ["/", "/topology", "/telemetry", "/exposure", "/simulation", "/patches"],
-  analyst: ["/", "/topology", "/telemetry", "/exposure", "/simulation"],
-};
+// ------------------------------------------------------------ data labels
+
+/** Says where a number comes from. Every page and panel uses one. */
+export function SourceBadge({ source }: { source: "live" | "simulated" }) {
+  if (source === "live") {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-1 text-[11px] font-semibold text-success">
+        <span className="relative flex h-2 w-2">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
+        </span>
+        Live data
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
+      <FlaskConical className="h-3 w-3" />
+      Simulated · digital twin
+    </span>
+  );
+}
+
+export function PageHeader({
+  title,
+  description,
+  source,
+  actions,
+}: {
+  title: string;
+  description: string;
+  source: "live" | "simulated";
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <SourceBadge source={source} />
+        <h1 className="mt-2 font-display text-2xl font-semibold">{title}</h1>
+        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{description}</p>
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+/** One clear sentence that answers "so what?" before the detail. */
+export function Headline({ children, tone = "primary" }: { children: ReactNode; tone?: "primary" | "destructive" | "success" | "muted" }) {
+  const toneClass =
+    tone === "destructive"
+      ? "border-destructive/30 bg-destructive/5"
+      : tone === "success"
+        ? "border-success/30 bg-success/5"
+        : tone === "muted"
+          ? "border-hairline bg-pearl"
+          : "border-primary/30 bg-primary/5";
+  return <div className={`rounded-lg border px-5 py-4 text-[15px] leading-relaxed ${toneClass}`}>{children}</div>;
+}
+
+export function EmptyState({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="p-6">
+      <p className="text-sm font-semibold">{title}</p>
+      <div className="mt-1 text-sm text-muted-foreground">{children}</div>
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------- notifications
 
 function NotificationsBell() {
   const [open, setOpen] = useState(false);
@@ -134,6 +171,7 @@ function NotificationsBell() {
     },
   });
   const rows = notifications.data?.notifications ?? [];
+  const unread = notifications.data?.unread_count ?? 0;
   useEffect(() => {
     if (!open) return;
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -148,10 +186,12 @@ function NotificationsBell() {
       seen.current = ids;
       return;
     }
+    // Only critical events pop up (at most 3 at a time); everything else waits in the bell.
     rows
-      .filter((row) => !seen.current!.has(row.notification_id))
+      .filter((row) => !seen.current!.has(row.notification_id) && row.severity === "critical")
+      .slice(0, 3)
       .forEach((row) =>
-        toast(row.title, { description: row.message, duration: 10000, id: row.notification_id }),
+        toast(row.title, { description: row.message, duration: 8000, id: row.notification_id }),
       );
     seen.current = ids;
   }, [rows]);
@@ -159,15 +199,15 @@ function NotificationsBell() {
     <div className="relative">
       <button
         onClick={() => setOpen((value) => !value)}
-        className="relative flex h-9 w-9 items-center justify-center rounded-full bg-pearl text-secondary-foreground transition-all duration-200 hover:bg-white hover:text-foreground hover:shadow-sm dark:hover:bg-pearl"
-        aria-label="Notifications"
+        className="relative flex h-9 w-9 items-center justify-center rounded-full bg-pearl text-secondary-foreground transition-colors hover:bg-white hover:text-foreground dark:hover:bg-pearl"
+        aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
         aria-expanded={open}
         aria-haspopup="dialog"
       >
-        <Bell className="h-4 w-4 transition-transform duration-200 group-hover:scale-105" />
-        {(notifications.data?.unread_count ?? 0) > 0 && (
-          <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-destructive px-1 text-[9px] text-white">
-            {notifications.data!.unread_count}
+        <Bell className="h-4 w-4" />
+        {unread > 0 && (
+          <span className="absolute -right-1 -top-1 min-w-[18px] rounded-full bg-destructive px-1 text-center text-[10px] font-semibold leading-[18px] text-white">
+            {unread > 99 ? "99+" : unread}
           </span>
         )}
       </button>
@@ -175,29 +215,21 @@ function NotificationsBell() {
         <div
           role="dialog"
           aria-label="Notifications"
-          className="absolute right-0 top-11 z-50 w-[min(360px,calc(100vw-1rem))] animate-in fade-in slide-in-from-top-2 duration-200 overflow-hidden rounded-lg border border-hairline bg-card shadow-xl"
+          className="absolute right-0 top-11 z-50 w-[min(360px,calc(100vw-1rem))] animate-in fade-in slide-in-from-top-2 overflow-hidden rounded-lg border border-hairline bg-card shadow-xl duration-200"
         >
           <div className="flex items-center justify-between border-b border-hairline px-4 py-3">
             <span className="text-sm font-semibold">Notifications</span>
             <div className="flex gap-3">
-              <button
-                onClick={() => markAll.mutate()}
-                className="text-[11px] text-primary transition-colors hover:text-foreground"
-              >
+              <button onClick={() => markAll.mutate()} className="text-[11px] text-primary hover:text-foreground">
                 Mark all read
               </button>
-              <button
-                onClick={() => clearAll.mutate()}
-                className="text-[11px] text-destructive transition-colors hover:text-foreground"
-              >
+              <button onClick={() => clearAll.mutate()} className="text-[11px] text-destructive hover:text-foreground">
                 Clear all
               </button>
             </div>
           </div>
           <div className="max-h-[420px] overflow-y-auto">
-            {rows.length === 0 && (
-              <p className="p-4 text-sm text-muted-foreground">No notifications yet.</p>
-            )}
+            {rows.length === 0 && <p className="p-4 text-sm text-muted-foreground">No notifications yet.</p>}
             {rows.map((row) => (
               <button
                 key={row.notification_id}
@@ -210,15 +242,11 @@ function NotificationsBell() {
                 }}
                 className={`block w-full border-b border-hairline px-4 py-3 text-left transition-colors hover:bg-white dark:hover:bg-pearl ${!row.read_at ? "bg-primary/5" : ""}`}
               >
-                <p
-                  className={`text-xs font-semibold ${row.severity === "critical" ? "text-destructive" : "text-foreground"}`}
-                >
+                <p className={`text-xs font-semibold ${row.severity === "critical" ? "text-destructive" : "text-foreground"}`}>
                   {row.title}
                 </p>
                 <p className="mt-1 text-[11px] text-muted-foreground">{row.message}</p>
-                <p className="mt-1 text-[10px] text-muted-foreground">
-                  {new Date(row.created_at).toLocaleString()}
-                </p>
+                <p className="mt-1 text-[10px] text-muted-foreground">{new Date(row.created_at).toLocaleString()}</p>
               </button>
             ))}
           </div>
@@ -228,225 +256,138 @@ function NotificationsBell() {
   );
 }
 
-export function Shell({ children }: { children: ReactNode }) {
+// ------------------------------------------------------------------ shell
+
+function SidebarNav({ path, onNavigate }: { path: string; onNavigate?: () => void }) {
   const { role, setRole } = useRole();
-  const { theme, toggle } = useTheme();
-  const { mode, setMode } = useAppMode();
-  const path = useRouterState({ select: (s) => s.location.pathname });
-  const [openRole, setOpenRole] = useState<Role | null>(null);
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const shellRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    setOpenRole(null);
-    setProfileOpen(false);
-    setMobileOpen(false);
-  }, [path]);
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpenRole(null);
-        setProfileOpen(false);
-        setMobileOpen(false);
-      }
-    };
-    const onPointerDown = (event: MouseEvent) => {
-      if (shellRef.current && !shellRef.current.contains(event.target as Node)) {
-        setOpenRole(null);
-        setProfileOpen(false);
-        setMobileOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    document.addEventListener("mousedown", onPointerDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("mousedown", onPointerDown);
-    };
-  }, []);
-  const selectedRole = openRole;
-  const roleItems = selectedRole
-    ? NAV.filter((item) => ROLE_NAV[selectedRole].includes(item.to))
-    : [];
-  const openMenuFor = (nextRole: Role) => {
-    setOpenRole(nextRole);
-    setProfileOpen(false);
-  };
-  const activateRole = (nextRole: Role) => {
-    setRole(nextRole);
-  };
   return (
-    <div ref={shellRef} className="min-h-screen bg-background">
-      <header className="defnet-nav-surface sticky top-0 z-40 border-b border-hairline">
-        <div className="flex min-h-16 items-center gap-4 px-5 lg:px-8">
-          <Link
-            to="/"
-            className="flex shrink-0 items-center rounded-md px-1 py-1 transition-colors hover:bg-white dark:hover:bg-pearl"
-            aria-label="DefNet dashboard"
-          >
-            <DefNetMark />
-          </Link>
-          <nav
-            aria-label="Role navigation"
-            className="hidden min-w-0 flex-1 justify-center xl:flex"
-          >
-            <div className="flex items-center gap-1">
-              {ROLES.map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  aria-haspopup="menu"
-                  aria-expanded={openRole === r.id}
-                  onMouseEnter={() => openMenuFor(r.id)}
-                  onFocus={() => openMenuFor(r.id)}
-                  onClick={() => activateRole(r.id)}
-                  className={`defnet-nav-label border-b-2 px-3 py-1.5 text-[12px] font-semibold transition-all duration-200 hover:text-foreground ${role === r.id || openRole === r.id ? "border-primary text-foreground" : "border-transparent text-secondary-foreground hover:border-primary"}`}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
-          </nav>
-          <div className="ml-auto flex items-center gap-2">
-            <NotificationsBell />
-            <div className="relative">
-              <button
-                type="button"
-                aria-label="Profile menu"
-                aria-haspopup="menu"
-                aria-expanded={profileOpen}
-                onClick={() => {
-                  setProfileOpen((value) => !value);
-                  setOpenRole(null);
-                }}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-pearl text-secondary-foreground transition-all duration-200 hover:bg-white hover:text-foreground hover:shadow-sm dark:hover:bg-pearl"
-              >
-                <UserCircle className="h-4 w-4 transition-transform duration-200 hover:scale-105" />
-              </button>
-              {profileOpen && (
-                <div
-                  role="menu"
-                  className="absolute right-0 top-11 z-50 w-52 animate-in fade-in slide-in-from-top-2 duration-200 rounded-lg border border-hairline bg-card p-2 shadow-xl"
-                >
-                  <p className="px-3 py-2 text-[11px] text-muted-foreground">
-                    Current role:{" "}
-                    <span className="font-medium text-foreground">
-                      {ROLES.find((r) => r.id === role)?.label}
-                    </span>
-                  </p>
-                  <div className="my-1 border-t border-hairline" />
-                  <p className="px-3 pt-1 text-[10px] uppercase tracking-wide text-muted-foreground">
-                    Workspace mode
-                  </p>
-                  <div className="flex gap-1 p-2">
-                    {(["reality", "demo"] as const).map((value) => (
-                      <button
-                        key={value}
-                        type="button"
-                        onClick={() => setMode(value)}
-                        className={`flex-1 rounded-md px-2 py-1.5 text-xs capitalize transition-colors ${mode === value ? "bg-primary text-primary-foreground" : "bg-pearl text-secondary-foreground hover:bg-white hover:text-foreground dark:hover:bg-pearl"}`}
-                      >
-                        {value}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={toggle}
-                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-xs text-secondary-foreground transition-colors hover:bg-white hover:text-foreground dark:hover:bg-pearl"
-                  >
-                    {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}{" "}
-                    Switch to {theme === "dark" ? "light" : "dark"} theme
-                  </button>
-                </div>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setMobileOpen((value) => !value)}
-              aria-label="Open navigation"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-pearl text-secondary-foreground transition-all duration-200 hover:bg-white hover:text-foreground hover:shadow-sm dark:hover:bg-pearl xl:hidden"
-            >
-              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-            </button>
-          </div>
-        </div>
-        {selectedRole && (
-          <div
-            onMouseEnter={() => setOpenRole(selectedRole)}
-            onMouseLeave={() => setOpenRole(null)}
-            className="defnet-nav-surface defnet-menu-enter absolute left-0 right-0 top-full hidden border-b border-hairline shadow-lg xl:block"
-          >
-            <div className="mx-auto grid max-w-[1100px] grid-cols-1 gap-1 px-5 py-4 sm:grid-cols-2 lg:grid-cols-3">
-              {roleItems.map((item) => {
+    <div className="flex h-full flex-col">
+      <nav aria-label="Main" className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.id}>
+            <p className="flex items-center gap-2 px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+              <span className={`h-1.5 w-1.5 rounded-full ${group.id === "live" ? "bg-success" : "bg-primary"}`} />
+              {group.label}
+            </p>
+            <ul className="mt-2 space-y-0.5">
+              {group.items.map((item) => {
                 const Icon = item.icon;
+                const active = item.to === path;
                 return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => {
-                      setRole(selectedRole);
-                      setOpenRole(null);
-                    }}
-                    className={`defnet-nav-label flex items-start gap-3 rounded-lg px-3 py-2.5 text-[12px] font-semibold transition-all duration-200 hover:text-foreground ${item.to === path ? "text-foreground" : "text-secondary-foreground"}`}
-                  >
-                    <Icon className="mt-0.5 h-4 w-4 text-primary" strokeWidth={1.8} />
-                    <span>
-                      <span className="defnet-nav-label block text-[12px] font-semibold">{item.label}</span>
-                      <span className="block text-[11px] font-medium text-muted-foreground">
-                        {item.hint}
+                  <li key={item.to}>
+                    <Link
+                      to={item.to}
+                      onClick={onNavigate}
+                      aria-current={active ? "page" : undefined}
+                      className={`flex items-start gap-3 rounded-md px-3 py-2 transition-colors ${active ? "bg-primary/10 text-foreground" : "text-secondary-foreground hover:bg-pearl hover:text-foreground"}`}
+                    >
+                      <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${active ? "text-primary" : ""}`} strokeWidth={1.8} />
+                      <span className="min-w-0">
+                        <span className="block text-[13px] font-semibold">{item.label}</span>
+                        <span className="block text-[11px] text-muted-foreground">{item.hint}</span>
                       </span>
-                    </span>
-                  </Link>
+                    </Link>
+                  </li>
                 );
               })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+      <div className="border-t border-hairline p-4">
+        <label className="block text-[11px] font-semibold text-muted-foreground">
+          View as
+          <select
+            value={role}
+            onChange={(event) => setRole(event.target.value as Role)}
+            className="mt-1 block w-full rounded-md border border-hairline bg-card px-2.5 py-1.5 text-[12px] text-foreground"
+          >
+            {ROLES.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="mt-2 text-[10px] leading-snug text-muted-foreground">
+          Hides actions this role cannot take. The server still checks your API key for every response action.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function Shell({ children }: { children: ReactNode }) {
+  const { theme, toggle } = useTheme();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const [mobileOpen, setMobileOpen] = useState(false);
+  useEffect(() => setMobileOpen(false), [path]);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+  return (
+    <div className="min-h-screen bg-background">
+      <aside className="defnet-nav-surface fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-hairline lg:block">
+        <div className="flex h-16 items-center border-b border-hairline px-5">
+          <Link to="/" aria-label="DefendNet overview">
+            <DefendNetMark />
+          </Link>
+        </div>
+        <div className="h-[calc(100%-4rem)]">
+          <SidebarNav path={path} />
+        </div>
+      </aside>
+
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-label="Navigation">
+          <button className="absolute inset-0 bg-black/40" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />
+          <div className="defnet-nav-surface absolute inset-y-0 left-0 w-72 max-w-[85vw] animate-in slide-in-from-left border-r border-hairline shadow-xl duration-200">
+            <div className="flex h-16 items-center justify-between border-b border-hairline px-5">
+              <DefendNetMark />
+              <button onClick={() => setMobileOpen(false)} aria-label="Close navigation" className="rounded-full p-2 hover:bg-pearl">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="h-[calc(100%-4rem)]">
+              <SidebarNav path={path} onNavigate={() => setMobileOpen(false)} />
             </div>
           </div>
-        )}
-        {mobileOpen && (
-          <div className="animate-in fade-in slide-in-from-top-1 border-t border-hairline px-4 py-3 duration-200 xl:hidden">
-            {ROLES.map((r) => (
-              <div key={r.id} className="border-b border-hairline last:border-0">
-                <button
-                  type="button"
-                  onClick={() => setOpenRole(openRole === r.id ? null : r.id)}
-                  className="defnet-nav-label flex w-full items-center justify-between py-3 text-[12px] font-semibold transition-colors hover:text-foreground"
-                >
-                  {r.label}
-                  <ChevronDown
-                    className={`h-4 w-4 transition-transform duration-200 ${openRole === r.id ? "rotate-180" : ""}`}
-                  />
-                </button>
-                {openRole === r.id && (
-                  <div className="animate-in fade-in slide-in-from-top-1 grid gap-1 pb-3 duration-200">
-                    {NAV.filter((item) => ROLE_NAV[r.id].includes(item.to)).map((item) => {
-                      const Icon = item.icon;
-                      return (
-                        <Link
-                          key={item.to}
-                          to={item.to}
-                          onClick={() => {
-                            setRole(r.id);
-                            setMobileOpen(false);
-                            setOpenRole(null);
-                          }}
-                          className="defnet-nav-label flex items-center gap-3 rounded-md px-3 py-2 text-[12px] font-semibold transition-colors hover:text-foreground"
-                        >
-                          <Icon className="h-4 w-4 text-primary" />
-                          {item.label}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            ))}
+        </div>
+      )}
+
+      <div className="lg:pl-64">
+        <header className="defnet-nav-surface sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-hairline px-5 lg:px-8">
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open navigation"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-pearl text-secondary-foreground hover:text-foreground lg:hidden"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+          <span className="lg:hidden">
+            <DefendNetMark />
+          </span>
+          <div className="ml-auto flex items-center gap-2">
+            <NotificationsBell />
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-pearl text-secondary-foreground transition-colors hover:bg-white hover:text-foreground dark:hover:bg-pearl"
+            >
+              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
           </div>
-        )}
-      </header>
-      <main className="min-w-0 px-5 py-6 lg:px-8">
-        <div className="mx-auto w-full max-w-[1440px]">{children}</div>
-      </main>
+        </header>
+        <main className="min-w-0 px-5 py-6 lg:px-8">
+          <div className="mx-auto w-full max-w-[1400px]">{children}</div>
+        </main>
+      </div>
     </div>
   );
 }
@@ -475,11 +416,7 @@ export function Metric({
   return (
     <div className="panel p-5">
       <p className="eyebrow">{label}</p>
-      <p
-        className={`mt-2 font-display text-[34px] font-semibold leading-none tabular ${toneClass}`}
-      >
-        {value}
-      </p>
+      <p className={`mt-2 font-display text-[32px] font-semibold leading-none tabular ${toneClass}`}>{value}</p>
       {sub && <p className="mt-2 text-[12px] text-muted-foreground">{sub}</p>}
     </div>
   );
@@ -498,7 +435,7 @@ export function Panel({
 }) {
   return (
     <section className={`panel overflow-hidden ${className}`}>
-      <header className="flex items-center justify-between gap-3 border-b border-hairline px-5 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-3">
         <h2 className="font-display text-[14px] font-semibold">{title}</h2>
         {action}
       </header>
@@ -507,13 +444,49 @@ export function Panel({
   );
 }
 
-export function Locked({ children }: { children: string }) {
+export function Locked({ children }: { children: ReactNode }) {
   return (
     <div className="rounded-md bg-pearl px-4 py-3 text-[13px] text-secondary-foreground">
-      <span className="mr-2 rounded-sm bg-chip px-1.5 py-0.5 text-[11px] uppercase tracking-wide">
-        Restricted
-      </span>
+      <span className="mr-2 rounded-sm bg-chip px-1.5 py-0.5 text-[11px] uppercase tracking-wide">Restricted</span>
       {children}
     </div>
   );
 }
+
+/** Shared select used for topology / engine pickers. */
+export function Picker<T extends string>({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: T;
+  onChange: (value: T) => void;
+  options: Array<{ value: T; label: string; disabled?: boolean }>;
+}) {
+  return (
+    <label className="block text-[12px] text-muted-foreground">
+      {label}
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value as T)}
+        className="mt-1 block w-full min-w-[180px] rounded-md border border-hairline bg-card px-3 py-2 text-[13px] text-foreground"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value} disabled={option.disabled}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export const TOPOLOGY_LABELS: Record<string, string> = {
+  small_office_10n: "Small office (10 nodes)",
+  enterprise_20n: "Enterprise (20 nodes)",
+  cloud_hybrid_30n: "Cloud hybrid (30 nodes)",
+};
+
+export const topologyLabel = (key: string) => TOPOLOGY_LABELS[key] ?? key;

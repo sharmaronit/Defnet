@@ -1,30 +1,35 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Locked, Metric, Panel, Shell } from "@/components/soc/Shell";
+import { Headline, Locked, Metric, PageHeader, Panel, Shell, topologyLabel } from "@/components/soc/Shell";
 import { MiniMap, type MapEdge, type MapNode } from "@/components/soc/MiniMap";
 import { useReplayLatest, useSavedSimulation, useSavedSimulations, useSimulation, useStatus, useTopologies, useTopology } from "@/hooks/use-api";
-import type { DataSource, ReplayStep, TransitionEngine } from "@/lib/api";
+import type { ReplayStep, TransitionEngine } from "@/lib/api";
 import { can, useRole } from "@/lib/rbac";
 
 export const Route = createFileRoute("/simulation")({
   head: () => ({
     meta: [
-      { title: "Attack Simulation Replay — DefNet" },
+      { title: "Attack replay — DefendNet" },
       {
         name: "description",
         content:
-          "Replay the backend's most common simulated attack path using run and topology data.",
+          "Run the offline world model and replay the most common simulated attack path step by step.",
       },
     ],
   }),
   component: Simulation,
 });
 
-const DATA_SOURCE_LABELS: Record<DataSource, string> = {
-  simulation: "Simulation",
-  telemetry: "Telemetry",
-  hybrid: "Hybrid",
-};
+const CONFIG_KEY = "defendnet-simulation-config";
+
+function loadSavedConfig(): { topologyKey?: string; episodes?: number; seed?: number; engine?: TransitionEngine } {
+  try {
+    if (typeof window === "undefined") return {};
+    return JSON.parse(window.localStorage.getItem(CONFIG_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+}
 
 function percent(value: number | undefined) {
   return `${((value ?? 0) * 100).toFixed(1)}%`;
@@ -34,15 +39,21 @@ function Simulation() {
   const { role } = useRole();
   const allowedToRun = can.runSimulation(role);
   const [topologyKey, setTopologyKey] = useState("enterprise_20n");
-  const [episodes, setEpisodes] = useState(100);
+  const [episodes, setEpisodes] = useState(500);
   const [seed, setSeed] = useState(42);
   const [engine, setEngine] = useState<TransitionEngine>("rule_based");
+  // Restore the last run's settings (kept per browser).
+  useEffect(() => {
+    const saved = loadSavedConfig();
+    if (saved.topologyKey) setTopologyKey(saved.topologyKey);
+    if (saved.episodes) setEpisodes(saved.episodes);
+    if (typeof saved.seed === "number") setSeed(saved.seed);
+    if (saved.engine === "rule_based" || saved.engine === "gnn") setEngine(saved.engine);
+  }, []);
   const [step, setStep] = useState(1);
   const [playing, setPlaying] = useState(false);
   const [view, setView] = useState<"run" | "saved">("run");
   const [selectedSavedId, setSelectedSavedId] = useState<string | null>(null);
-  const [configSaved, setConfigSaved] = useState(false);
-  const [configModalOpen, setConfigModalOpen] = useState(false);
   const [mapMode, setMapMode] = useState<"path" | "topology">("path");
 
   const topologies = useTopologies();
@@ -98,23 +109,21 @@ function Simulation() {
   const runSimulation = () => {
     if (validationError) return;
     setPlaying(false);
+    try {
+      window.localStorage.setItem(CONFIG_KEY, JSON.stringify({ topologyKey, episodes, seed, engine }));
+    } catch {
+      /* storage unavailable: settings just are not remembered */
+    }
     simMutation.mutate(
-      { topology: topologyKey, data_source: "simulation", n_episodes: episodes, seed, transition_engine: engine },
+      { topology: topologyKey, n_episodes: episodes, seed, transition_engine: engine },
       { onSuccess: () => { setSelectedSavedId(null); setView("run"); setStep(1); } },
     );
   };
-  const saveConfiguration = () => {
-    window.localStorage.setItem("defnet-simulation-config", JSON.stringify({ topologyKey, episodes, seed }));
-    setConfigSaved(true);
-    setConfigModalOpen(false);
-    window.setTimeout(() => setConfigSaved(false), 1800);
-  };
-
   const loadError = topology.error || replayQuery.error || topologies.error;
   if (topology.isLoading || replayQuery.isLoading || topologies.isLoading) {
     return (
       <Shell>
-        <div className="p-8">Loading simulation data from the backend…</div>
+        <div className="p-8">Loading simulation data…</div>
       </Shell>
     );
   }
@@ -122,12 +131,14 @@ function Simulation() {
   return (
     <Shell>
       <div className="space-y-6">
-        <div className="flex items-center justify-between gap-3 border-b border-hairline pb-3">
-          <div className="flex gap-2">
-          <button onClick={() => setView("run")} className={`border-b-2 px-4 py-2 text-sm font-semibold transition-colors hover:text-foreground ${view === "run" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:border-primary"}`}>Run simulation</button>
-          <button onClick={() => setView("saved")} className={`border-b-2 px-4 py-2 text-sm font-semibold transition-colors hover:text-foreground ${view === "saved" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:border-primary"}`}>Saved</button>
-          </div>
-          <button type="button" onClick={() => setConfigModalOpen(true)} className="rounded-md border border-hairline bg-card px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-pearl">Save world-model</button>
+        <PageHeader
+          source="simulated"
+          title="Attack replay"
+          description="Run thousands of offline attacks on the digital twin, then replay the most common route step by step. Nothing touches real machines."
+        />
+        <div className="flex gap-2 border-b border-hairline">
+          <button onClick={() => setView("run")} className={`border-b-2 px-4 py-2 text-sm font-semibold transition-colors hover:text-foreground ${view === "run" ? "border-primary text-foreground" : "border-transparent text-muted-foreground"}`}>Run simulation</button>
+          <button onClick={() => setView("saved")} className={`border-b-2 px-4 py-2 text-sm font-semibold transition-colors hover:text-foreground ${view === "saved" ? "border-primary text-foreground" : "border-transparent text-muted-foreground"}`}>Saved runs</button>
         </div>
         {loadError && (
           <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
@@ -143,7 +154,7 @@ function Simulation() {
         <Panel title="Run configuration" action={<span className="text-[11px] text-muted-foreground">World-model only</span>}>
           <div className="grid items-start gap-4 p-5 md:grid-cols-[1.1fr_1.1fr_1fr_1fr_auto]">
             <label className="block text-[12px] text-muted-foreground">
-              Topology
+              Network
               <select
                 value={topologyKey}
                 onChange={(event) => setTopologyKey(event.target.value)}
@@ -151,7 +162,7 @@ function Simulation() {
               >
                 {Object.keys(topologies.data?.topologies ?? {}).map((key) => (
                   <option key={key} value={key}>
-                    {key}
+                    {topologyLabel(key)}
                   </option>
                 ))}
               </select>
@@ -199,9 +210,8 @@ function Simulation() {
                 onClick={runSimulation}
                 className="min-w-[190px] rounded-md bg-primary px-5 py-2.5 text-[13px] font-semibold text-primary-foreground shadow-sm transition-all hover:-translate-y-px hover:shadow-md disabled:bg-chip disabled:text-muted-foreground disabled:shadow-none"
               >
-                {simMutation.isPending ? "Running on backend…" : "Run new simulation"}
+                {simMutation.isPending ? "Running…" : "Run simulation"}
               </button>
-              <button type="button" onClick={() => setConfigModalOpen(true)} className="text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground">{configSaved ? "Configuration saved" : "Save configuration"}</button>
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline px-5 py-3 text-[11px] text-muted-foreground">
@@ -240,13 +250,21 @@ function Simulation() {
           </Panel>
         )}
 
-        <div className="grid gap-4 md:grid-cols-4">
+        {replay && (
+          <Headline tone={replay.success_rate > 0 ? "destructive" : "success"}>
+            <b>{percent(replay.success_rate)}</b> of {replay.n_episodes.toLocaleString()} simulated attacks on the{" "}
+            {topologyLabel(replay.topology).toLowerCase()} network reached a crown jewel.
+            {episode.length > 1 ? <> The replay below shows the most common route ({episode.length} steps).</> : null}
+          </Headline>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Metric
             label="Attack success rate"
             value={replay ? percent(replay.success_rate) : "—"}
             sub={
               replay
-                ? `${replay.successful_runs} of ${replay.n_episodes} backend runs`
+                ? `${replay.successful_runs.toLocaleString()} of ${replay.n_episodes.toLocaleString()} simulated attacks`
                 : "No run loaded"
             }
             tone="destructive"
@@ -263,14 +281,10 @@ function Simulation() {
             sub={replay ? `${episode.length} nodes in replayed path` : "No run loaded"}
           />
           <Metric
-            label="Result source"
-            value={replay ? DATA_SOURCE_LABELS[replay.data_source] : "—"}
-            sub={
-              replay
-                ? `${replay.analysis_engine.replaceAll("_", " ")} · ${replay.confidence} confidence`
-                : "No run loaded"
-            }
-            tone="success"
+            label="World model"
+            value={replay?.evidence ? (replay.evidence.model.transition_engine === "gnn" ? "GNN" : "Rule-based") : "—"}
+            sub={replay?.evidence ? `seed ${replay.evidence.model.seed} · reproducible` : "No run loaded"}
+            tone="primary"
           />
         </div>
 
@@ -406,7 +420,7 @@ function Simulation() {
         </Panel>
 
         <div className="grid gap-6 xl:grid-cols-3">
-          <Panel title="Current backend step" className="xl:col-span-1">
+          <Panel title="Current step" className="xl:col-span-1">
             <div className="space-y-3 p-5">
               {!frame ? (
                 <p className="text-sm text-muted-foreground">
@@ -459,11 +473,11 @@ function Simulation() {
             </div>
           </Panel>
 
-          <Panel title="Backend path timeline" className="xl:col-span-2">
+          <Panel title="Path timeline" className="xl:col-span-2">
             <ol className="divide-y divide-hairline">
               {episode.length === 0 && (
                 <li className="p-5 text-sm text-muted-foreground">
-                  No replay data returned by the backend.
+                  Run a simulation to see its attack path.
                 </li>
               )}
               {episode.map((item) => (
@@ -499,13 +513,6 @@ function Simulation() {
           </Panel>
         </div>
       </div>
-      {configModalOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfigModalOpen(false); }}>
-        <div role="dialog" aria-modal="true" aria-labelledby="save-config-title" className="w-full max-w-sm animate-in fade-in slide-in-from-top-2 rounded-lg border border-hairline bg-card p-5 shadow-2xl duration-200">
-          <div className="flex items-start justify-between gap-3"><div><h2 id="save-config-title" className="text-base font-semibold">Save world-model configuration</h2><p className="mt-1 text-xs text-muted-foreground">Review the parameters before saving.</p></div><button type="button" onClick={() => setConfigModalOpen(false)} className="text-lg leading-none text-muted-foreground hover:text-foreground" aria-label="Close">×</button></div>
-          <dl className="mt-4 divide-y divide-hairline rounded-md border border-hairline"><div className="flex justify-between px-3 py-2 text-xs"><dt className="text-muted-foreground">Topology</dt><dd className="font-medium">{topologyKey}</dd></div><div className="flex justify-between px-3 py-2 text-xs"><dt className="text-muted-foreground">Environment</dt><dd className="font-medium">World model</dd></div><div className="flex justify-between px-3 py-2 text-xs"><dt className="text-muted-foreground">Episodes</dt><dd className="font-medium">{episodes.toLocaleString()}</dd></div><div className="flex justify-between px-3 py-2 text-xs"><dt className="text-muted-foreground">Seed</dt><dd className="font-medium">{seed}</dd></div><div className="flex justify-between px-3 py-2 text-xs"><dt className="text-muted-foreground">Estimated runtime</dt><dd className="font-medium">~{estimatedSeconds}s</dd></div></dl>
-          <div className="mt-5 flex justify-end gap-2"><button type="button" onClick={() => setConfigModalOpen(false)} className="rounded-md border border-hairline px-3 py-2 text-xs font-medium text-secondary-foreground hover:bg-pearl">Cancel</button><button type="button" onClick={saveConfiguration} disabled={!!validationError} className="rounded-md bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:bg-chip disabled:text-muted-foreground">Save configuration</button></div>
-        </div>
-      </div>}
     </Shell>
   );
 }

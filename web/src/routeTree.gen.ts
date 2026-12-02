@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BenchmarkRouteImport } from './routes/benchmark'
 import { Route as ExposureRouteImport } from './routes/exposure'
 import { Route as PatchesRouteImport } from './routes/patches'
 import { Route as SimulationRouteImport } from './routes/simulation'
@@ -19,6 +20,11 @@ import { Route as TopologyRouteImport } from './routes/topology'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BenchmarkRoute = BenchmarkRouteImport.update({
+  id: '/benchmark',
+  path: '/benchmark',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExposureRoute = ExposureRouteImport.update({
@@ -49,6 +55,7 @@ const TopologyRoute = TopologyRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/benchmark': typeof BenchmarkRoute
   '/exposure': typeof ExposureRoute
   '/patches': typeof PatchesRoute
   '/simulation': typeof SimulationRoute
@@ -57,6 +64,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/benchmark': typeof BenchmarkRoute
   '/exposure': typeof ExposureRoute
   '/patches': typeof PatchesRoute
   '/simulation': typeof SimulationRoute
@@ -66,6 +74,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/benchmark': typeof BenchmarkRoute
   '/exposure': typeof ExposureRoute
   '/patches': typeof PatchesRoute
   '/simulation': typeof SimulationRoute
@@ -75,13 +84,26 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/exposure' | '/patches' | '/simulation' | '/telemetry' | '/topology'
+    | '/'
+    | '/benchmark'
+    | '/exposure'
+    | '/patches'
+    | '/simulation'
+    | '/telemetry'
+    | '/topology'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/exposure' | '/patches' | '/simulation' | '/telemetry' | '/topology'
+    | '/'
+    | '/benchmark'
+    | '/exposure'
+    | '/patches'
+    | '/simulation'
+    | '/telemetry'
+    | '/topology'
   id:
     | '__root__'
     | '/'
+    | '/benchmark'
     | '/exposure'
     | '/patches'
     | '/simulation'
@@ -91,6 +113,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BenchmarkRoute: typeof BenchmarkRoute
   ExposureRoute: typeof ExposureRoute
   PatchesRoute: typeof PatchesRoute
   SimulationRoute: typeof SimulationRoute
@@ -105,6 +128,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/benchmark': {
+      id: '/benchmark'
+      path: '/benchmark'
+      fullPath: '/benchmark'
+      preLoaderRoute: typeof BenchmarkRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/exposure': {
@@ -147,6 +177,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BenchmarkRoute: BenchmarkRoute,
   ExposureRoute: ExposureRoute,
   PatchesRoute: PatchesRoute,
   SimulationRoute: SimulationRoute,

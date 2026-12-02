@@ -12,7 +12,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { RoleProvider } from "../lib/rbac";
-import { AppModeProvider } from "../lib/app-mode";
+
 import { Toaster } from "../components/ui/sonner";
 
 function NotFoundComponent() {
@@ -80,13 +80,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "DefNet — Security Operations Console" },
+      { title: "DefendNet — Security Operations Console" },
       {
         name: "description",
         content:
           "Enterprise SOC console for attack-path risk, breach simulation replay and patch ROI prioritization.",
       },
-      { property: "og:title", content: "DefNet — Security Operations Console" },
+      { property: "og:title", content: "DefendNet — Security Operations Console" },
       {
         property: "og:description",
         content: "Attack-path risk, breach simulation replay and patch ROI prioritization.",
@@ -128,11 +128,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <RoleProvider>
-        <AppModeProvider>
           {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
           <Outlet />
-          <Toaster position="bottom-right" closeButton richColors duration={10000} />
-        </AppModeProvider>
+          <Toaster position="bottom-right" closeButton richColors duration={8000} visibleToasts={3} />
       </RoleProvider>
     </QueryClientProvider>
   );

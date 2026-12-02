@@ -1,6 +1,15 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as api from "../lib/api";
-import { useAppMode } from "../lib/app-mode";
+
+/**
+ * Data scopes
+ * -----------
+ * LIVE hooks read what real endpoint agents reported (backend "reality" mode).
+ * SIMULATED hooks read the offline digital twin (topology files + world model).
+ * There is no global Demo/Reality switch any more: each page labels which of
+ * the two it shows, and nothing falls back to placeholder data.
+ */
+const LIVE: api.AppMode = "reality";
 
 export function useTopologies() {
   return useQuery({
@@ -10,8 +19,9 @@ export function useTopologies() {
   });
 }
 
+// ---------------------------------------------------------------- live data
+
 export function useRealityOverview(topology: string = "enterprise_20n") {
-  const { mode } = useAppMode();
   return useQuery({
     queryKey: ["reality-overview", topology],
     queryFn: () => api.fetchRealityOverview(topology),
@@ -20,12 +30,10 @@ export function useRealityOverview(topology: string = "enterprise_20n") {
     staleTime: 10000,
     placeholderData: (previousData) => previousData,
     retry: false,
-    enabled: mode === "reality",
   });
 }
 
 export function useRealityTopology(topology: string = "enterprise_20n") {
-  const { mode } = useAppMode();
   return useQuery({
     queryKey: ["reality-topology", topology],
     queryFn: () => api.fetchRealityTopology(topology),
@@ -34,34 +42,14 @@ export function useRealityTopology(topology: string = "enterprise_20n") {
     staleTime: 10000,
     placeholderData: (previousData) => previousData,
     retry: false,
-    enabled: mode === "reality",
-  });
-}
-
-export function useStatus(topology: string = "enterprise_20n") {
-  const { mode } = useAppMode();
-  return useQuery({
-    queryKey: ["status", topology, mode],
-    queryFn: () => api.fetchStatus(topology, mode),
-    refetchInterval: 30000, // 30 seconds
-    enabled: mode === "demo",
-  });
-}
-
-export function useTopology(topology: string = "enterprise_20n") {
-  const { mode } = useAppMode();
-  return useQuery({
-    queryKey: ["topology", topology, mode],
-    queryFn: () => api.fetchTopology(topology, mode),
   });
 }
 
 export function useTelemetryStatus(topology: string = "enterprise_20n", enabled: boolean = true) {
-  const { mode } = useAppMode();
   return useQuery({
-    queryKey: ["telemetry-status", topology, mode],
-    queryFn: () => api.fetchTelemetryStatus(topology, mode),
-    refetchInterval: 3000, // 3 seconds
+    queryKey: ["telemetry-status", topology],
+    queryFn: () => api.fetchTelemetryStatus(topology, LIVE),
+    refetchInterval: 3000,
     refetchIntervalInBackground: false,
     placeholderData: (previousData) => previousData,
     enabled,
@@ -69,10 +57,9 @@ export function useTelemetryStatus(topology: string = "enterprise_20n", enabled:
 }
 
 export function useEndpoints(topology: string = "enterprise_20n", enabled: boolean = true) {
-  const { mode } = useAppMode();
   return useQuery({
-    queryKey: ["endpoints", topology, mode],
-    queryFn: () => api.fetchEndpoints(topology, mode),
+    queryKey: ["endpoints", topology],
+    queryFn: () => api.fetchEndpoints(topology, LIVE),
     refetchInterval: 3000,
     refetchIntervalInBackground: false,
     placeholderData: (previousData) => previousData,
@@ -81,10 +68,9 @@ export function useEndpoints(topology: string = "enterprise_20n", enabled: boole
 }
 
 export function useTelemetryEvents(topology: string = "enterprise_20n", enabled: boolean = true) {
-  const { mode } = useAppMode();
   return useQuery({
-    queryKey: ["telemetry-events", topology, mode],
-    queryFn: () => api.fetchTelemetryEvents(topology, 200, mode),
+    queryKey: ["telemetry-events", topology],
+    queryFn: () => api.fetchTelemetryEvents(topology, 200, LIVE),
     refetchInterval: 3000,
     refetchIntervalInBackground: false,
     placeholderData: (previousData) => previousData,
@@ -94,7 +80,6 @@ export function useTelemetryEvents(topology: string = "enterprise_20n", enabled:
 
 export function useEndpointCommand() {
   const queryClient = useQueryClient();
-  const { mode } = useAppMode();
   return useMutation({
     mutationFn: (params: {
       endpointId: string;
@@ -109,7 +94,7 @@ export function useEndpointCommand() {
         params.reason,
         params.requestedBy,
         params.responseKey,
-        mode,
+        LIVE,
       ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["endpoints"] }),
   });
@@ -166,22 +151,53 @@ export function useNotifications() {
   });
 }
 
-export function useReplayLatest(topology: string = "enterprise_20n") {
-  const { mode } = useAppMode();
+export function useRealityExposure() {
   return useQuery({
-    queryKey: ["replay-latest", topology, mode],
-    queryFn: () => api.fetchReplayLatest(topology, mode),
+    queryKey: ["reality-exposure"],
+    queryFn: api.fetchRealityExposure,
+    refetchInterval: 15_000,
+    staleTime: 10_000,
+  });
+}
+
+export function useRealityPatchRoi() {
+  return useQuery({
+    queryKey: ["reality-patch-roi"],
+    queryFn: api.fetchRealityPatchRoi,
+    refetchInterval: 15_000,
+    staleTime: 10_000,
+  });
+}
+
+// ----------------------------------------------------------- simulated data
+
+export function useStatus(topology: string = "enterprise_20n") {
+  return useQuery({
+    queryKey: ["status", topology],
+    queryFn: () => api.fetchStatus(topology, LIVE),
+    refetchInterval: 30000,
+  });
+}
+
+export function useTopology(topology: string = "enterprise_20n") {
+  return useQuery({
+    queryKey: ["topology", topology],
+    queryFn: () => api.fetchTopology(topology, LIVE),
+  });
+}
+
+export function useReplayLatest(topology: string = "enterprise_20n") {
+  return useQuery({
+    queryKey: ["replay-latest", topology],
+    queryFn: () => api.fetchReplayLatest(topology, LIVE),
   });
 }
 
 export function useSimulation() {
   const queryClient = useQueryClient();
-  const { mode } = useAppMode();
   return useMutation({
     mutationFn: (params: {
       topology?: string;
-      data_source?: api.DataSource;
-      telemetry_weight?: number;
       n_episodes?: number;
       seed?: number;
       transition_engine?: api.TransitionEngine;
@@ -189,16 +205,16 @@ export function useSimulation() {
       api.runSimulation(
         params.topology,
         "simulation",
-        params.telemetry_weight,
+        0.4,
         params.n_episodes,
-        mode,
+        LIVE,
         params.seed,
         params.transition_engine,
       ),
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["status"] });
       queryClient.invalidateQueries({ queryKey: ["saved-simulations"] });
-      queryClient.setQueryData(["replay-latest", result.replay.topology, mode], {
+      queryClient.setQueryData(["replay-latest", result.replay.topology], {
         replay: result.replay,
       });
     },
@@ -221,65 +237,49 @@ export function useSavedSimulation(simulationId: string | null) {
   });
 }
 
-export function useRealityExposure() {
-  const { mode } = useAppMode();
-  return useQuery({
-    queryKey: ["reality-exposure"],
-    queryFn: api.fetchRealityExposure,
-    refetchInterval: 15_000,
-    staleTime: 10_000,
-    enabled: mode === "reality",
-  });
-}
-
-export function useRealityPatchRoi() {
-  const { mode } = useAppMode();
-  return useQuery({
-    queryKey: ["reality-patch-roi"],
-    queryFn: api.fetchRealityPatchRoi,
-    refetchInterval: 15_000,
-    staleTime: 10_000,
-    enabled: mode === "reality",
-  });
+/** Most recent saved world-model run for a topology (null when none exists). */
+export function useLatestSavedRun(topology: string) {
+  const runs = useSavedSimulations();
+  const latest = (runs.data?.runs ?? []).find((run) => run.topology === topology) ?? null;
+  const detail = useSavedSimulation(latest?.simulation_id ?? null);
+  return {
+    run: latest,
+    detail: detail.data ?? null,
+    isLoading: runs.isLoading || (!!latest && detail.isLoading),
+    error: runs.error ?? detail.error ?? null,
+  };
 }
 
 export function usePatchResults(
   topology: string = "enterprise_20n",
-  data_source: string = "simulation",
+  engine: api.TransitionEngine = "rule_based",
 ) {
-  const { mode } = useAppMode();
-  const modeSource = mode === "demo" ? "simulation" : "telemetry";
   return useQuery({
-    queryKey: ["patch-results", topology, modeSource, mode],
-    queryFn: () => api.fetchPatchResults(topology, modeSource, mode),
-    enabled: mode === "demo",
+    queryKey: ["patch-results", topology, engine],
+    queryFn: () => api.fetchPatchResults(topology, engine),
+    staleTime: 60_000,
   });
 }
 
 export function usePatchOptimize() {
   const queryClient = useQueryClient();
-  const { mode } = useAppMode();
   return useMutation({
-    mutationFn: (params: {
-      topology?: string;
-      data_source?: string;
-      n_baseline?: number;
-      n_eval_per_patch?: number;
-      telemetry_weight?: number;
-    }) =>
-      api.runPatchOptimize(
-        params.topology,
-        mode === "demo" ? "simulation" : "telemetry",
-        params.n_baseline,
-        params.n_eval_per_patch,
-        params.telemetry_weight,
-        mode,
-      ),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["patch-results"] });
+    mutationFn: (params: { topology: string; engine: api.TransitionEngine }) =>
+      api.runPatchOptimize(params.topology, params.engine),
+    onSuccess: (result, params) => {
+      queryClient.setQueryData(["patch-results", params.topology, params.engine], result);
       queryClient.invalidateQueries({ queryKey: ["cost-ranking"] });
       queryClient.invalidateQueries({ queryKey: ["explainability"] });
     },
+  });
+}
+
+export function useBenchmark() {
+  return useQuery({
+    queryKey: ["benchmark"],
+    queryFn: api.fetchBenchmark,
+    staleTime: Infinity,
+    retry: false,
   });
 }
 

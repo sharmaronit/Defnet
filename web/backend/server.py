@@ -642,6 +642,38 @@ def _build_estimated_patch_payload(
     }
 
 
+def _patch_cache_key(mode: str, topology_key: str, transition_engine: str) -> tuple:
+    # Results differ per topology and world-model engine, not only per mode.
+    return (mode, topology_key, transition_engine)
+
+
+def _invalidate_patch_cache(mode: str) -> None:
+    store = cache.get("patch_results_by_mode") or {}
+    for key in [k for k in store if (k[0] if isinstance(k, tuple) else k) == mode]:
+        store.pop(key, None)
+
+
+def _annotate_patch_ranks(rows: List[dict]) -> List[dict]:
+    """Add simulation_rank and cvss_rank over ALL candidate patches.
+
+    Tie-breaks match src/analysis/benchmark_patch_ranking.py (CVSS descending,
+    then node id, then CVE id) so the UI and the benchmark report agree.
+    """
+    def _impact(row: dict) -> float:
+        return float(row.get("simulation_impact") or 0.0)
+
+    def _cvss(row: dict) -> float:
+        return float(row.get("cvss_score") or 0.0)
+
+    by_sim = sorted(rows, key=lambda r: (-_impact(r), -_cvss(r), str(r.get("node_id")), str(r.get("cve_id"))))
+    for index, row in enumerate(by_sim):
+        row["simulation_rank"] = index + 1
+    by_cvss = sorted(rows, key=lambda r: (-_cvss(r), str(r.get("node_id")), str(r.get("cve_id"))))
+    for index, row in enumerate(by_cvss):
+        row["cvss_rank"] = index + 1
+    return rows
+
+
 def _generate_patch_results(
     topology_key: str,
     n_baseline: int = 200,
@@ -1838,7 +1870,7 @@ def telemetry_ingest(payload: TelemetryIngestRequest, request: Request) -> dict:
     cache["patch_results"] = None
     cache["last_replay"] = None
     cache["sim_results_by_mode"].pop("reality", None)
-    cache["patch_results_by_mode"].pop("reality", None)
+    _invalidate_patch_cache("reality")
     cache["last_replay_by_mode"].pop("reality", None)
 
     return {
@@ -1872,7 +1904,7 @@ def telemetry_load_sample(topology: str = Query(default="enterprise_20n")) -> di
     cache["patch_results"] = None
     cache["last_replay"] = None
     cache["sim_results_by_mode"].pop("reality", None)
-    cache["patch_results_by_mode"].pop("reality", None)
+    _invalidate_patch_cache("reality")
     cache["last_replay_by_mode"].pop("reality", None)
 
     return {
@@ -1942,7 +1974,7 @@ def telemetry_ingest_live(payload: LiveTelemetryIngestRequest) -> dict:
     cache["patch_results"] = None
     cache["last_replay"] = None
     cache["sim_results_by_mode"].pop("reality", None)
-    cache["patch_results_by_mode"].pop("reality", None)
+    _invalidate_patch_cache("reality")
     cache["last_replay_by_mode"].pop("reality", None)
 
     return {
@@ -2287,12 +2319,18 @@ def patch_optimize(payload: PatchRequest) -> dict:
         telemetry_weight=payload.telemetry_weight,
         transition_engine=payload.transition_engine,
     )
-    cache["patch_results_by_mode"][payload.mode] = generated["results"]
+    _annotate_patch_ranks(generated["results"])
+    cache["patch_results_by_mode"][
+        _patch_cache_key(payload.mode, payload.topology, payload.transition_engine)
+    ] = generated
     cache["patch_results"] = generated["results"]
     cache["cost_ranking"] = None
     cache["explainability"] = None
     return {
         "results": generated["results"],
+        "topology": payload.topology,
+        "transition_engine": payload.transition_engine,
+        "baseline_success_rate": generated.get("baseline_success_rate"),
         "data_source": generated["data_source"],
         "requested_data_source": generated["requested_data_source"],
         "data_source_note": generated["data_source_note"],
@@ -2415,33 +2453,24 @@ def patch_results(
     mode: Literal["reality", "demo"] = Query(default="reality"),
     transition_engine: Literal["rule_based", "gnn"] = Query(default="rule_based"),
 ) -> dict:
-    cached = (cache.get("patch_results_by_mode") or {}).get(mode)
+    key = _patch_cache_key(mode, topology, transition_engine)
+    cached = (cache.get("patch_results_by_mode") or {}).get(key)
     if cached and not refresh:
-        ranked = rank_cost_aware_patches(
-            patch_results=cached,
-            topology_path=str(PROJECT_ROOT / _resolve_topology(topology)),
-            cve_path=str(PROJECT_ROOT / CVE_PATH),
-            cost_model_path=str(PROJECT_ROOT / COST_MODEL_PATH),
-            top_k=1000,
+        generated = dict(cached)
+        generated["data_source"] = "cache"
+        generated["data_source_note"] = f"in_memory_{mode}_cache"
+    else:
+        generated = _generate_patch_results(
+            topology_key=topology,
+            n_baseline=n_baseline,
+            n_eval_per_patch=n_eval_per_patch,
+            data_source=data_source,
+            telemetry_weight=telemetry_weight,
+            transition_engine=transition_engine,
         )
-        return {
-            "results": ranked["all_recommendations"] or cached,
-            "data_source": "cache",
-            "requested_data_source": data_source,
-            "data_source_note": f"in_memory_{mode}_cache",
-            "confidence": "estimated",
-            "mode": mode,
-        }
+        _annotate_patch_ranks(generated["results"])
+        cache["patch_results_by_mode"][key] = dict(generated)
 
-    generated = _generate_patch_results(
-        topology_key=topology,
-        n_baseline=n_baseline,
-        n_eval_per_patch=n_eval_per_patch,
-        data_source=data_source,
-        telemetry_weight=telemetry_weight,
-        transition_engine=transition_engine,
-    )
-    cache["patch_results_by_mode"][mode] = generated["results"]
     ranked = rank_cost_aware_patches(
         patch_results=generated["results"],
         topology_path=str(PROJECT_ROOT / _resolve_topology(topology)),
@@ -2449,10 +2478,44 @@ def patch_results(
         cost_model_path=str(PROJECT_ROOT / COST_MODEL_PATH),
         top_k=1000,
     )
-    if ranked["all_recommendations"]:
-        generated["results"] = ranked["all_recommendations"]
-    generated["mode"] = mode
-    return generated
+    rows = ranked["all_recommendations"] or generated["results"]
+    # Cost-aware ranking rebuilds the rows; carry the impact/CVSS ranks over.
+    rank_by_patch = {
+        (r.get("node_id"), r.get("cve_id")): (r.get("simulation_rank"), r.get("cvss_rank"))
+        for r in generated["results"]
+    }
+    for row in rows:
+        sim_rank, cvss_rank = rank_by_patch.get((row.get("node_id"), row.get("cve_id")), (None, None))
+        row.setdefault("simulation_rank", sim_rank)
+        row.setdefault("cvss_rank", cvss_rank)
+        if row.get("simulation_rank") is None:
+            row["simulation_rank"] = sim_rank
+        if row.get("cvss_rank") is None:
+            row["cvss_rank"] = cvss_rank
+    return {
+        **generated,
+        "results": rows,
+        "topology": topology,
+        "transition_engine": transition_engine,
+        "mode": mode,
+    }
+
+
+BENCHMARK_REPORT_PATH = "reports/benchmark_patch_ranking.json"
+
+
+@app.get("/api/benchmark")
+def benchmark_summary() -> dict:
+    """Summary of the CVSS-vs-simulation patch-ranking benchmark (no per-seed rows)."""
+    path = PROJECT_ROOT / BENCHMARK_REPORT_PATH
+    if not path.exists():
+        raise HTTPException(
+            status_code=404,
+            detail="Benchmark report not found. Run: python -m src.analysis.benchmark_patch_ranking",
+        )
+    with open(path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    return {"meta": data.get("meta", {}), "summary": data.get("summary", [])}
 
 
 @app.get("/api/marl-results")
