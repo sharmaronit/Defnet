@@ -95,9 +95,23 @@ export type SavedSimulationRun = {
   created_at: string;
 };
 
+export type SavedRunResult = {
+  n_episodes?: number;
+  successful_runs?: number;
+  detected_runs?: number;
+  detection_rate?: number;
+  /** share of attacks that passed through each asset */
+  node_frequency?: Record<string, number>;
+  /** share of attacks that used each link, keyed "source||target" */
+  edge_frequency?: Record<string, number>;
+  transition_engine?: string;
+  policy_engine?: string;
+};
+
 export type SavedSimulationDetail = SavedSimulationRun & {
   replay: SimulationReplay;
   paths: { rank: number; path: string | string[]; count: number; frequency: number }[];
+  result?: SavedRunResult;
 };
 
 export type RealityReadiness = {

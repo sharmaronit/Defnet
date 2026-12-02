@@ -1,13 +1,30 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Bell, Moon, Sun, Menu, X } from "lucide-react";
+import {
+  Bell,
+  Moon,
+  Sun,
+  Menu,
+  X,
+  LayoutDashboard,
+  Laptop,
+  Network,
+  Route,
+  ShieldAlert,
+  Wrench,
+  BarChart3,
+  PanelLeftClose,
+  PanelLeftOpen,
+  UserCog,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ROLES, useRole, type Role } from "@/lib/rbac";
 import { useTheme } from "@/lib/theme";
 import * as api from "@/lib/api";
 
-type NavItem = { to: string; label: string };
+type NavItem = { to: string; label: string; icon: LucideIcon };
 type NavGroup = { id: "live" | "simulate" | "fix"; label: string; items: NavItem[] };
 
 /** Navigation follows the workflow: watch live, simulate, then fix. */
@@ -16,40 +33,42 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "live",
     label: "Live",
     items: [
-      { to: "/", label: "Overview" },
-      { to: "/telemetry", label: "Endpoints" },
+      { to: "/", label: "Overview", icon: LayoutDashboard },
+      { to: "/telemetry", label: "Endpoints", icon: Laptop },
     ],
   },
   {
     id: "simulate",
     label: "Simulate",
     items: [
-      { to: "/topology", label: "Digital twin" },
-      { to: "/simulation", label: "Attack replay" },
-      { to: "/exposure", label: "Exposure" },
+      { to: "/topology", label: "Digital twin", icon: Network },
+      { to: "/simulation", label: "Attack replay", icon: Route },
+      { to: "/exposure", label: "Exposure", icon: ShieldAlert },
     ],
   },
   {
     id: "fix",
     label: "Fix",
     items: [
-      { to: "/patches", label: "Patch priorities" },
-      { to: "/benchmark", label: "Benchmark" },
+      { to: "/patches", label: "Patch priorities", icon: Wrench },
+      { to: "/benchmark", label: "Benchmark", icon: BarChart3 },
     ],
   },
 ];
 
-function DefendNetMark() {
+function DefendNetMark({ compact = false, onNav = true }: { compact?: boolean; onNav?: boolean }) {
   return (
-    <span className="flex items-center gap-2">
-      {/* three hosts and the route between them */}
-      <svg className="h-6 w-6 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M5 17 12 6l7 11" className="stroke-attack" strokeWidth="1.8" strokeLinejoin="round" />
-        <circle cx="5" cy="17" r="2.6" className="fill-foreground" />
-        <circle cx="12" cy="6" r="2.6" className="fill-foreground" />
-        <circle cx="19" cy="17" r="2.6" className="fill-card stroke-foreground" strokeWidth="1.6" />
-      </svg>
-      <span className="defnet-wordmark text-[16px]">DefendNet</span>
+    <span className="flex items-center gap-2.5">
+      {/* three hosts and the attack route between them */}
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-chart-1">
+        <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5 17 12 6l7 11" stroke="#fda4af" strokeWidth="2" strokeLinejoin="round" />
+          <circle cx="5" cy="17" r="2.6" fill="#ffffff" />
+          <circle cx="12" cy="6" r="2.6" fill="#ffffff" />
+          <circle cx="19" cy="17" r="2.6" fill="#ffffff" />
+        </svg>
+      </span>
+      {!compact && <span className={`defnet-wordmark text-[17px] ${onNav ? "text-white" : "text-foreground"}`}>DefendNet</span>}
     </span>
   );
 }
@@ -154,7 +173,7 @@ export function Facts({
 
 /** Primary action (blue = defend / act) and quiet secondary action. */
 export const buttonPrimary =
-  "inline-flex items-center rounded-md bg-defend px-4 py-2 text-[14px] font-medium text-primary-foreground hover:bg-primary-focus disabled:bg-chip disabled:text-muted-foreground";
+  "inline-flex items-center rounded-md bg-primary px-4 py-2 text-[14px] font-medium text-primary-foreground hover:bg-primary-focus disabled:bg-chip disabled:text-muted-foreground";
 export const buttonQuiet =
   "inline-flex items-center rounded-md border border-border bg-card px-3 py-2 text-[13px] font-medium text-foreground hover:bg-pearl disabled:text-muted-foreground";
 
@@ -264,26 +283,48 @@ function NotificationsBell() {
 
 // ------------------------------------------------------------------ shell
 
-function SidebarNav({ path, onNavigate }: { path: string; onNavigate?: () => void }) {
+const SIDEBAR_KEY = "defendnet-sidebar-collapsed";
+
+function SidebarNav({
+  path,
+  collapsed,
+  onNavigate,
+  onExpand,
+}: {
+  path: string;
+  collapsed: boolean;
+  onNavigate?: () => void;
+  onExpand?: () => void;
+}) {
   const { role, setRole } = useRole();
   return (
     <div className="flex h-full flex-col">
-      <nav aria-label="Main" className="flex-1 space-y-6 overflow-y-auto py-6">
+      <nav aria-label="Main" className={`flex-1 space-y-5 overflow-y-auto py-5 ${collapsed ? "px-2" : "px-3"}`}>
         {NAV_GROUPS.map((group) => (
           <div key={group.id}>
-            <p className="px-6 text-[12px] text-muted-foreground">{group.label}</p>
-            <ul className="mt-1">
+            {collapsed ? (
+              <div className="mx-2 mb-2 border-t border-white/10" aria-hidden="true" />
+            ) : (
+              <p className="px-3 pb-1.5 text-[12px] font-medium text-nav-muted">{group.label}</p>
+            )}
+            <ul className="space-y-0.5">
               {group.items.map((item) => {
                 const active = item.to === path;
+                const Icon = item.icon;
                 return (
                   <li key={item.to}>
                     <Link
                       to={item.to}
                       onClick={onNavigate}
                       aria-current={active ? "page" : undefined}
-                      className={`block border-l-[3px] py-1.5 pl-[21px] pr-4 text-[15px] ${active ? "border-defend font-medium text-foreground" : "border-transparent text-secondary-foreground hover:text-foreground"}`}
+                      title={collapsed ? item.label : undefined}
+                      aria-label={collapsed ? item.label : undefined}
+                      className={`group flex items-center gap-3 rounded-lg text-[14px] ${collapsed ? "justify-center px-0 py-2.5" : "px-3 py-2"} ${
+                        active ? "bg-nav-active font-medium text-white" : "text-nav-foreground hover:bg-white/5 hover:text-white"
+                      }`}
                     >
-                      {item.label}
+                      <Icon className={`h-[18px] w-[18px] shrink-0 ${active ? "text-nav-accent" : ""}`} strokeWidth={1.8} />
+                      {!collapsed && <span className="truncate">{item.label}</span>}
                     </Link>
                   </li>
                 );
@@ -292,24 +333,36 @@ function SidebarNav({ path, onNavigate }: { path: string; onNavigate?: () => voi
           </div>
         ))}
       </nav>
-      <div className="border-t border-hairline px-6 py-4">
-        <label className="block text-[12px] text-muted-foreground">
-          Viewing as
-          <select
-            value={role}
-            onChange={(event) => setRole(event.target.value as Role)}
-            className="mt-1 block w-full rounded-md border border-border bg-card px-2.5 py-1.5 text-[13px] text-foreground"
+      <div className={`border-t border-white/10 py-4 ${collapsed ? "px-2" : "px-5"}`}>
+        {collapsed ? (
+          <button
+            type="button"
+            onClick={onExpand}
+            title={`Viewing as ${ROLES.find((r) => r.id === role)?.label}. Expand to change.`}
+            aria-label="Change role"
+            className="flex w-full justify-center rounded-lg py-2.5 text-nav-foreground hover:bg-white/5 hover:text-white"
           >
-            {ROLES.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="mt-2 text-[12px] leading-snug text-muted-foreground">
-          Hides actions this role can't take. The server still checks your API key.
-        </p>
+            <UserCog className="h-[18px] w-[18px]" strokeWidth={1.8} />
+          </button>
+        ) : (
+          <>
+            <label className="block text-[12px] text-nav-muted">
+              Viewing as
+              <select
+                value={role}
+                onChange={(event) => setRole(event.target.value as Role)}
+                className="mt-1 block w-full rounded-md border border-white/15 bg-nav-active px-2.5 py-1.5 text-[13px] text-white"
+              >
+                {ROLES.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="mt-2 text-[12px] leading-snug text-nav-muted">Hides actions this role can't take. The server still checks your API key.</p>
+          </>
+        )}
       </div>
     </div>
   );
@@ -319,6 +372,22 @@ export function Shell({ children }: { children: ReactNode }) {
   const { theme, toggle } = useTheme();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    try {
+      setCollapsed(window.localStorage.getItem(SIDEBAR_KEY) === "1");
+    } catch {
+      /* storage unavailable: start expanded */
+    }
+  }, []);
+  const setCollapsedRemembered = (value: boolean) => {
+    setCollapsed(value);
+    try {
+      window.localStorage.setItem(SIDEBAR_KEY, value ? "1" : "0");
+    } catch {
+      /* not remembered */
+    }
+  };
   useEffect(() => setMobileOpen(false), [path]);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -327,38 +396,68 @@ export function Shell({ children }: { children: ReactNode }) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+  const width = collapsed ? "lg:w-16" : "lg:w-60";
+  const offset = collapsed ? "lg:pl-16" : "lg:pl-60";
   return (
     <div className="min-h-screen bg-background">
-      <aside className="defnet-nav-surface fixed inset-y-0 left-0 z-30 hidden w-56 border-r border-hairline lg:block">
-        <div className="flex h-14 items-center px-6">
+      <aside className={`fixed inset-y-0 left-0 z-30 hidden bg-nav ${width} lg:block`}>
+        <div className={`flex h-16 items-center ${collapsed ? "justify-center" : "justify-between px-5"}`}>
           <Link to="/" aria-label="DefendNet overview">
-            <DefendNetMark />
+            <DefendNetMark compact={collapsed} />
           </Link>
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={() => setCollapsedRemembered(true)}
+              aria-label="Collapse sidebar"
+              title="Collapse sidebar"
+              className="rounded-md p-1.5 text-nav-muted hover:bg-white/5 hover:text-white"
+            >
+              <PanelLeftClose className="h-[18px] w-[18px]" strokeWidth={1.8} />
+            </button>
+          )}
         </div>
-        <div className="h-[calc(100%-3.5rem)]">
-          <SidebarNav path={path} />
+        {collapsed && (
+          <div className="flex justify-center pb-1">
+            <button
+              type="button"
+              onClick={() => setCollapsedRemembered(false)}
+              aria-label="Expand sidebar"
+              title="Expand sidebar"
+              className="rounded-md p-1.5 text-nav-muted hover:bg-white/5 hover:text-white"
+            >
+              <PanelLeftOpen className="h-[18px] w-[18px]" strokeWidth={1.8} />
+            </button>
+          </div>
+        )}
+        <div className={collapsed ? "h-[calc(100%-6.25rem)]" : "h-[calc(100%-4rem)]"}>
+          <SidebarNav path={path} collapsed={collapsed} onExpand={() => setCollapsedRemembered(false)} />
         </div>
       </aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-label="Navigation">
-          <button className="absolute inset-0 bg-black/40" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />
-          <div className="defnet-nav-surface absolute inset-y-0 left-0 w-64 max-w-[85vw] border-r border-hairline">
-            <div className="flex h-14 items-center justify-between px-6">
+          <button className="absolute inset-0 bg-black/50" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />
+          <div className="absolute inset-y-0 left-0 w-64 max-w-[85vw] bg-nav">
+            <div className="flex h-16 items-center justify-between px-5">
               <DefendNetMark />
-              <button onClick={() => setMobileOpen(false)} aria-label="Close navigation" className="rounded-md p-2 hover:bg-pearl">
+              <button
+                onClick={() => setMobileOpen(false)}
+                aria-label="Close navigation"
+                className="rounded-md p-2 text-nav-foreground hover:bg-white/5"
+              >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="h-[calc(100%-3.5rem)]">
-              <SidebarNav path={path} onNavigate={() => setMobileOpen(false)} />
+            <div className="h-[calc(100%-4rem)]">
+              <SidebarNav path={path} collapsed={false} onNavigate={() => setMobileOpen(false)} />
             </div>
           </div>
         </div>
       )}
 
-      <div className="lg:pl-56">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-hairline bg-background px-5 lg:px-10">
+      <div className={offset}>
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-card/95 px-5 backdrop-blur lg:px-8">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
@@ -368,7 +467,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <Menu className="h-4 w-4" />
           </button>
           <span className="lg:hidden">
-            <DefendNetMark />
+            <DefendNetMark onNav={false} />
           </span>
           <div className="ml-auto flex items-center gap-1">
             <NotificationsBell />
@@ -382,8 +481,8 @@ export function Shell({ children }: { children: ReactNode }) {
             </button>
           </div>
         </header>
-        <main className="min-w-0 px-5 pb-16 pt-8 lg:px-10">
-          <div className="mx-auto w-full max-w-[1280px]">{children}</div>
+        <main className="min-w-0 px-5 pb-16 pt-7 lg:px-8">
+          <div className="mx-auto w-full max-w-[1360px]">{children}</div>
         </main>
       </div>
     </div>
