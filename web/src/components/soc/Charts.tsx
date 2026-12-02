@@ -1,5 +1,6 @@
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import { CountUp } from "./CountUp";
 
 /* Chart kit following the dataviz method: thin marks, 2px lines, rounded data
  * ends, recessive grid, hover tooltip on every chart, text in text tokens. */
@@ -104,7 +105,9 @@ export function StatTile({
         </span>
       </div>
       <div className="flex items-end justify-between gap-3">
-        <p className="text-[30px] font-semibold leading-none">{value}</p>
+        <p className="text-[30px] font-semibold leading-none">
+          <CountUp text={value} />
+        </p>
         {trend && trend.length > 1 && (
           <Sparkline data={trend} color={accent} label={trendLabel ?? label} />
         )}
@@ -178,7 +181,8 @@ export function Donut({ slices, centerLabel }: { slices: Slice[]; centerLabel: s
                 strokeDashoffset={-offset}
                 onMouseEnter={() => setActive(i)}
                 onMouseLeave={() => setActive(null)}
-                className="cursor-default"
+                className="dn-sweep cursor-default"
+                style={{ animationDelay: `${i * 120}ms` }}
               >
                 <title>{`${s.label}: ${s.value.toLocaleString()} (${((s.value / total) * 100).toFixed(1)}%)`}</title>
               </circle>
@@ -306,9 +310,11 @@ export function TrendLine({
             </text>
           </g>
         ))}
-        <path d={area} fill={`url(#${gid})`} />
+        <path d={area} fill={`url(#${gid})`} className="dn-fade" style={{ animationDelay: "300ms" }} />
         <path
           d={line}
+          pathLength={1}
+          className="dn-draw"
           fill="none"
           stroke={color}
           strokeWidth={2}
@@ -398,7 +404,7 @@ export function HBars({
           <span className="truncate text-foreground">{b.label}</span>
           <span className="flex items-center gap-2">
             <span
-              className="h-3.5 min-w-[3px] rounded-r-[4px]"
+              className="dn-bar h-3.5 min-w-[3px] rounded-r-[4px]"
               style={{ width: `${(b.value / top) * 82}%`, backgroundColor: b.color ?? color }}
             />
             <span className="whitespace-nowrap tabular text-muted-foreground">
@@ -534,6 +540,8 @@ export function Scatter({
               cx={x(p.x)}
               cy={y(p.y)}
               r={hover === p.id ? 6.5 : 5}
+              className="dn-pop"
+              style={{ animationDelay: `${Math.min(600, (p.x / xMax) * 600)}ms` }}
               fill={color}
               fillOpacity={p.highlight || hover === p.id ? 1 : 0.55}
               stroke="var(--card)"
@@ -664,7 +672,7 @@ export function StepCurves({
           const apart = Math.max(...ends) - Math.min(...ends) > top * 0.12;
           return (
             <g key={c.name}>
-              <path d={d} fill="none" stroke={c.color} strokeWidth={2} strokeLinejoin="round" />
+              <path d={d} pathLength={1} className="dn-draw" fill="none" stroke={c.color} strokeWidth={2} strokeLinejoin="round" />
               {pts.map((p) => (
                 <circle
                   key={p.k}

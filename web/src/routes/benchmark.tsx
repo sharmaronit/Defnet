@@ -189,7 +189,7 @@ function Benchmark() {
                               </span>
                             </div>
                             <span className="relative mt-1.5 block h-3">
-                              <span className="absolute inset-y-0 left-0 rounded-r-[4px]" style={{ width: `${Math.max(0.6, w)}%`, backgroundColor: m.color }} />
+                              <span className="dn-bar absolute inset-y-0 left-0 rounded-r-[4px]" style={{ width: `${Math.max(0.6, w)}%`, backgroundColor: m.color }} />
                               {err > 0.3 && (
                                 <span
                                   className="absolute top-1/2 h-px -translate-y-1/2 bg-foreground"

@@ -400,7 +400,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const offset = collapsed ? "lg:pl-16" : "lg:pl-60";
   return (
     <div className="min-h-screen bg-background">
-      <aside className={`fixed inset-y-0 left-0 z-30 hidden bg-nav ${width} lg:block`}>
+      <aside className={`fixed inset-y-0 left-0 z-30 hidden overflow-hidden bg-nav transition-[width] duration-200 ease-out ${width} lg:block`}>
         <div className={`flex h-16 items-center ${collapsed ? "justify-center" : "justify-between px-5"}`}>
           <Link to="/" aria-label="DefendNet overview">
             <DefendNetMark compact={collapsed} />
@@ -438,7 +438,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-label="Navigation">
           <button className="absolute inset-0 bg-black/50" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-64 max-w-[85vw] bg-nav">
+          <div className="absolute inset-y-0 left-0 w-64 max-w-[85vw] animate-in slide-in-from-left bg-nav duration-200">
             <div className="flex h-16 items-center justify-between px-5">
               <DefendNetMark />
               <button
@@ -456,7 +456,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <div className={offset}>
+      <div className={`transition-[padding] duration-200 ease-out ${offset}`}>
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-card/95 px-5 backdrop-blur lg:px-8">
           <button
             type="button"

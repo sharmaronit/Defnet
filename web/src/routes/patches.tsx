@@ -386,7 +386,7 @@ function Patches() {
                               <span className="flex items-center gap-2">
                                 <span className="h-2 w-24 rounded-r-[3px] bg-muted">
                                   <span
-                                    className="block h-full rounded-r-[3px]"
+                                    className="dn-bar block h-full rounded-r-[3px]"
                                     style={{
                                       width: `${(points(p) / max) * 100}%`,
                                       backgroundColor: "var(--chart-1)",
@@ -538,7 +538,7 @@ function EffortModelDialog({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label="Effort estimates"
-        className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-xl"
+        className="animate-in fade-in zoom-in-95 duration-150 w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-xl"
       >
         <h3 className="text-[18px] font-semibold">Effort estimates</h3>
         <p className="mt-1 text-[14px] text-muted-foreground">

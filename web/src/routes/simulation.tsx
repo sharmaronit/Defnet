@@ -1,7 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
-import { buttonPrimary, buttonQuiet, Locked, PageHeader, Shell, topologyLabel } from "@/components/soc/Shell";
+import {
+  buttonPrimary,
+  buttonQuiet,
+  Locked,
+  PageHeader,
+  Shell,
+  topologyLabel,
+} from "@/components/soc/Shell";
 import { ChartCard, Donut, TrendLine } from "@/components/soc/Charts";
 import { NetworkFlow } from "@/components/soc/NetworkFlow";
 import {
@@ -21,7 +28,11 @@ export const Route = createFileRoute("/simulation")({
   head: () => ({
     meta: [
       { title: "Attack replay — DefendNet" },
-      { name: "description", content: "Run the offline world model and replay the most common attack route step by step." },
+      {
+        name: "description",
+        content:
+          "Run the offline world model and replay the most common attack route step by step.",
+      },
     ],
   }),
   component: Simulation,
@@ -29,7 +40,12 @@ export const Route = createFileRoute("/simulation")({
 
 const CONFIG_KEY = "defendnet-simulation-config";
 
-function loadSavedConfig(): { topologyKey?: string; episodes?: number; seed?: number; engine?: TransitionEngine } {
+function loadSavedConfig(): {
+  topologyKey?: string;
+  episodes?: number;
+  seed?: number;
+  engine?: TransitionEngine;
+} {
   try {
     return JSON.parse(window.localStorage.getItem(CONFIG_KEY) ?? "{}");
   } catch {
@@ -38,10 +54,16 @@ function loadSavedConfig(): { topologyKey?: string; episodes?: number; seed?: nu
 }
 
 function shortTime(iso: string) {
-  return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
-const inputClass = "mt-1 block w-full rounded-md border border-input bg-card px-3 py-2 text-[14px] text-foreground";
+const inputClass =
+  "mt-1 block w-full rounded-md border border-input bg-card px-3 py-2 text-[14px] text-foreground";
 
 function Simulation() {
   const { role } = useRole();
@@ -65,7 +87,9 @@ function Simulation() {
   const topologies = useTopologies();
   const twin = useTopology(topologyKey);
   const status = useStatus(topologyKey);
-  const gnnAvailable = Boolean(status.data?.transition_engines?.gnn?.checkpoint_present ?? status.data?.gnn_model);
+  const gnnAvailable = Boolean(
+    status.data?.transition_engines?.gnn?.checkpoint_present ?? status.data?.gnn_model,
+  );
   const savedRuns = useSavedSimulations();
   const latest = useLatestSavedRun(topologyKey);
   const chosen = useSavedSimulation(selectedSavedId);
@@ -78,12 +102,19 @@ function Simulation() {
   const frame = steps.length ? steps[Math.min(step, steps.length) - 1] : null;
   const result = detail?.result;
   const runsHere = useMemo(
-    () => (savedRuns.data?.runs ?? []).filter((r) => r.topology === topologyKey).sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    () =>
+      (savedRuns.data?.runs ?? [])
+        .filter((r) => r.topology === topologyKey)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at)),
     [savedRuns.data, topologyKey],
   );
 
   const validationError =
-    episodes < 100 || episodes > 10000 ? "Choose between 100 and 10,000 attacks." : seed < 0 ? "The seed can't be negative." : null;
+    episodes < 100 || episodes > 10000
+      ? "Choose between 100 and 10,000 attacks."
+      : seed < 0
+        ? "The seed can't be negative."
+        : null;
   const estimatedSeconds = Math.max(2, Math.ceil(episodes / 40));
 
   useEffect(() => {
@@ -108,7 +139,10 @@ function Simulation() {
   const runSimulation = () => {
     if (validationError) return;
     try {
-      window.localStorage.setItem(CONFIG_KEY, JSON.stringify({ topologyKey, episodes, seed, engine }));
+      window.localStorage.setItem(
+        CONFIG_KEY,
+        JSON.stringify({ topologyKey, episodes, seed, engine }),
+      );
     } catch {
       /* settings just aren't remembered */
     }
@@ -141,7 +175,11 @@ function Simulation() {
           <div className="grid items-end gap-3 md:grid-cols-[1.3fr_1fr_0.8fr_0.6fr_auto]">
             <label className="text-[12px] text-muted-foreground">
               Network
-              <select value={topologyKey} onChange={(e) => setTopologyKey(e.target.value)} className={inputClass}>
+              <select
+                value={topologyKey}
+                onChange={(e) => setTopologyKey(e.target.value)}
+                className={inputClass}
+              >
                 {topologyOptions.map((key) => (
                   <option key={key} value={key}>
                     {topologyLabel(key)}
@@ -151,7 +189,11 @@ function Simulation() {
             </label>
             <label className="text-[12px] text-muted-foreground">
               World model
-              <select value={engine} onChange={(e) => setEngine(e.target.value as TransitionEngine)} className={inputClass}>
+              <select
+                value={engine}
+                onChange={(e) => setEngine(e.target.value as TransitionEngine)}
+                className={inputClass}
+              >
                 <option value="rule_based">Rule-based</option>
                 <option value="gnn" disabled={!gnnAvailable}>
                   {gnnAvailable ? "Learned GNN" : "Learned GNN (not trained yet)"}
@@ -165,13 +207,21 @@ function Simulation() {
                 min={100}
                 max={10000}
                 value={episodes}
-                onChange={(e) => setEpisodes(Math.max(100, Math.min(10000, Number(e.target.value) || 100)))}
+                onChange={(e) =>
+                  setEpisodes(Math.max(100, Math.min(10000, Number(e.target.value) || 100)))
+                }
                 className={inputClass}
               />
             </label>
             <label className="text-[12px] text-muted-foreground">
               Seed
-              <input type="number" min={0} value={seed} onChange={(e) => setSeed(Math.max(0, Number(e.target.value) || 0))} className={inputClass} />
+              <input
+                type="number"
+                min={0}
+                value={seed}
+                onChange={(e) => setSeed(Math.max(0, Number(e.target.value) || 0))}
+                className={inputClass}
+              />
             </label>
             <button
               disabled={!allowedToRun || simMutation.isPending || !!validationError}
@@ -184,12 +234,19 @@ function Simulation() {
           <p className="mt-3 text-[12px] text-muted-foreground">
             {simMutation.isPending
               ? `Running ${episodes.toLocaleString()} simulated attacks, about ${estimatedSeconds} seconds…`
-              : validationError ?? `Takes about ${estimatedSeconds} seconds. The same seed always gives the same result.`}
+              : (validationError ??
+                `Takes about ${estimatedSeconds} seconds. The same seed always gives the same result.`)}
           </p>
-          {simMutation.error && <p className="mt-2 text-[13px] text-attack">Simulation failed: {simMutation.error.message}</p>}
+          {simMutation.error && (
+            <p className="mt-2 text-[13px] text-attack">
+              Simulation failed: {simMutation.error.message}
+            </p>
+          )}
           {!allowedToRun && (
             <div className="mt-3">
-              <Locked>Running simulations is available to the Security Architect and SOC Analyst roles.</Locked>
+              <Locked>
+                Running simulations is available to the Security Architect and SOC Analyst roles.
+              </Locked>
             </div>
           )}
         </section>
@@ -197,11 +254,16 @@ function Simulation() {
         {/* ------------------------------------------------------ player */}
         <div className="grid items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_340px]">
           <ChartCard
-            title={replay?.reaches_critical_asset ? "Most common successful route" : "Most common route"}
+            title={
+              replay?.reaches_critical_asset ? "Most common successful route" : "Most common route"
+            }
             subtitle={
               run
                 ? `${percent(run.success_rate)} of ${n.toLocaleString()} attacks reached a crown jewel. ${
-                    (result?.transition_engine ?? replay?.evidence?.model.transition_engine) === "gnn" ? "Learned GNN" : "Rule-based"
+                    (result?.transition_engine ?? replay?.evidence?.model.transition_engine) ===
+                    "gnn"
+                      ? "Learned GNN"
+                      : "Rule-based"
                   } world model, seed ${run.seed}, run ${run.simulation_id}.`
                 : "Run a simulation to see the route attackers take."
             }
@@ -275,51 +337,68 @@ function Simulation() {
           </ChartCard>
 
           <aside className="panel p-5" aria-live="polite" aria-label="Current step">
-            {!frame ? (
-              <p className="text-[13px] text-muted-foreground">The current step of the replay is explained here.</p>
-            ) : (
-              <>
-                <p className="text-[12px] text-muted-foreground">
-                  Step {frame.step} of {steps.length}
-                </p>
-                <h2 className="mt-1 text-[20px] font-semibold">{frame.node_id}</h2>
+            <div key={frame?.node_id ?? "none"} className="dn-fade">
+              {!frame ? (
                 <p className="text-[13px] text-muted-foreground">
-                  {frame.is_critical_asset ? "Crown jewel" : frame.is_entry_point ? "Entry point" : "Internal asset"}, {frame.node_type}
+                  The current step of the replay is explained here.
                 </p>
-                <p className="mt-4 text-[14px] leading-relaxed">
-                  {frame.edge
-                    ? `The attacker moved here from ${frame.edge.source} over ${frame.edge.connection_type.toUpperCase()} with ${frame.edge.permission_level} access${frame.edge.has_firewall ? ", through a firewall" : ", with no firewall in the way"}.`
-                    : "The attack starts here, on an internet-facing asset."}{" "}
-                  {frame.is_critical_asset ? "This is the crown jewel: the attack succeeded." : null}
-                </p>
-                <dl className="mt-5 divide-y divide-hairline text-[14px]">
-                  <div className="flex justify-between gap-3 py-2">
-                    <dt className="text-muted-foreground">Software</dt>
-                    <dd className="text-right">
-                      {frame.software} {frame.version}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-3 py-2">
-                    <dt className="text-muted-foreground">Highest CVSS</dt>
-                    <dd className="tabular">{frame.max_cvss.toFixed(1)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3 py-2">
-                    <dt className="text-muted-foreground">Chance of compromise</dt>
-                    <dd className="tabular">{percent(frame.compromise_probability)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3 py-2">
-                    <dt className="text-muted-foreground">Tagged CVEs</dt>
-                    <dd className="tabular">{frame.num_vulns}</dd>
-                  </div>
-                </dl>
-                {replay?.evidence && (
-                  <p className="mt-5 border-t border-border pt-4 text-[12px] text-muted-foreground">
-                    {replay.evidence.model.transition_engine === "gnn" ? "Learned GNN" : "Rule-based"} world model,{" "}
-                    {replay.evidence.model.checkpoint_present ? "trained Red agent" : "random attacker"}. {replay.evidence.reproduce}
+              ) : (
+                <>
+                  <p className="text-[12px] text-muted-foreground">
+                    Step {frame.step} of {steps.length}
                   </p>
-                )}
-              </>
-            )}
+                  <h2 className="mt-1 text-[20px] font-semibold">{frame.node_id}</h2>
+                  <p className="text-[13px] text-muted-foreground">
+                    {frame.is_critical_asset
+                      ? "Crown jewel"
+                      : frame.is_entry_point
+                        ? "Entry point"
+                        : "Internal asset"}
+                    , {frame.node_type}
+                  </p>
+                  <p className="mt-4 text-[14px] leading-relaxed">
+                    {frame.edge
+                      ? `The attacker moved here from ${frame.edge.source} over ${frame.edge.connection_type.toUpperCase()} with ${frame.edge.permission_level} access${frame.edge.has_firewall ? ", through a firewall" : ", with no firewall in the way"}.`
+                      : "The attack starts here, on an internet-facing asset."}{" "}
+                    {frame.is_critical_asset
+                      ? "This is the crown jewel: the attack succeeded."
+                      : null}
+                  </p>
+                  <dl className="mt-5 divide-y divide-hairline text-[14px]">
+                    <div className="flex justify-between gap-3 py-2">
+                      <dt className="text-muted-foreground">Software</dt>
+                      <dd className="text-right">
+                        {frame.software} {frame.version}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-3 py-2">
+                      <dt className="text-muted-foreground">Highest CVSS</dt>
+                      <dd className="tabular">{frame.max_cvss.toFixed(1)}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3 py-2">
+                      <dt className="text-muted-foreground">Chance of compromise</dt>
+                      <dd className="tabular">{percent(frame.compromise_probability)}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3 py-2">
+                      <dt className="text-muted-foreground">Tagged CVEs</dt>
+                      <dd className="tabular">{frame.num_vulns}</dd>
+                    </div>
+                  </dl>
+                  {replay?.evidence && (
+                    <p className="mt-5 border-t border-border pt-4 text-[12px] text-muted-foreground">
+                      {replay.evidence.model.transition_engine === "gnn"
+                        ? "Learned GNN"
+                        : "Rule-based"}{" "}
+                      world model,{" "}
+                      {replay.evidence.model.checkpoint_present
+                        ? "trained Red agent"
+                        : "random attacker"}
+                      . {replay.evidence.reproduce}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
           </aside>
         </div>
 
@@ -328,7 +407,14 @@ function Simulation() {
           <ChartCard
             title="Most used routes"
             subtitle="Share of simulated attacks that took each route"
-            table={[["Route", "Attacks", "Share"], ...topRoutes.map((p) => [pathNodes(p.path).join(" → "), String(p.count), percent(p.frequency)])]}
+            table={[
+              ["Route", "Attacks", "Share"],
+              ...topRoutes.map((p) => [
+                pathNodes(p.path).join(" → "),
+                String(p.count),
+                percent(p.frequency),
+              ]),
+            ]}
           >
             {topRoutes.length === 0 ? (
               <p className="text-[13px] text-muted-foreground">Run a simulation to see routes.</p>
@@ -336,19 +422,27 @@ function Simulation() {
               <ol className="space-y-3">
                 {topRoutes.map((p) => {
                   const nodes = pathNodes(p.path);
-                  const crown = (twin.data?.nodes ?? []).some((x: any) => x.node_id === nodes[nodes.length - 1] && x.is_critical_asset);
+                  const crown = (twin.data?.nodes ?? []).some(
+                    (x: any) => x.node_id === nodes[nodes.length - 1] && x.is_critical_asset,
+                  );
                   return (
                     <li key={p.rank} title={nodes.join(" → ")}>
                       <div className="flex items-baseline justify-between gap-3 text-[13px]">
                         <span className="min-w-0 truncate">{nodes.join(" → ")}</span>
                         <span className="shrink-0 tabular text-muted-foreground">
-                          <span className="font-medium text-foreground">{percent(p.frequency)}</span> ({p.count})
+                          <span className="font-medium text-foreground">
+                            {percent(p.frequency)}
+                          </span>{" "}
+                          ({p.count})
                         </span>
                       </div>
                       <span className="mt-1.5 block h-2 rounded-r-[4px] bg-muted">
                         <span
-                          className="block h-full rounded-r-[4px]"
-                          style={{ width: `${(p.frequency / maxShare) * 100}%`, backgroundColor: crown ? "var(--chart-2)" : "var(--chart-neutral)" }}
+                          className="dn-bar block h-full rounded-r-[4px]"
+                          style={{
+                            width: `${(p.frequency / maxShare) * 100}%`,
+                            backgroundColor: crown ? "var(--chart-2)" : "var(--chart-neutral)",
+                          }}
                         />
                       </span>
                     </li>
@@ -356,10 +450,18 @@ function Simulation() {
                 })}
                 <li className="flex gap-4 pt-1 text-[12px] text-muted-foreground">
                   <span className="flex items-center gap-1.5">
-                    <i className="h-2 w-3 rounded-sm" style={{ backgroundColor: "var(--chart-2)" }} /> reaches a crown jewel
+                    <i
+                      className="h-2 w-3 rounded-sm"
+                      style={{ backgroundColor: "var(--chart-2)" }}
+                    />{" "}
+                    reaches a crown jewel
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <i className="h-2 w-3 rounded-sm" style={{ backgroundColor: "var(--chart-neutral)" }} /> stopped earlier
+                    <i
+                      className="h-2 w-3 rounded-sm"
+                      style={{ backgroundColor: "var(--chart-neutral)" }}
+                    />{" "}
+                    stopped earlier
                   </span>
                 </li>
               </ol>
@@ -378,9 +480,24 @@ function Simulation() {
             <Donut
               centerLabel="Attack outcomes"
               slices={[
-                { label: "Reached a crown jewel", short: "reached the target", value: reached, color: "var(--chart-2)" },
-                { label: "Detected and stopped", short: "were detected", value: detected, color: "var(--chart-1)" },
-                { label: "Ran out of options", short: "ran out of options", value: stopped, color: "var(--chart-neutral)" },
+                {
+                  label: "Reached a crown jewel",
+                  short: "reached the target",
+                  value: reached,
+                  color: "var(--chart-2)",
+                },
+                {
+                  label: "Detected and stopped",
+                  short: "were detected",
+                  value: detected,
+                  color: "var(--chart-1)",
+                },
+                {
+                  label: "Ran out of options",
+                  short: "ran out of options",
+                  value: stopped,
+                  color: "var(--chart-neutral)",
+                },
               ]}
             />
           </ChartCard>
@@ -390,14 +507,27 @@ function Simulation() {
           <ChartCard
             title="Attack success across runs"
             subtitle={`${runsHere.length} saved runs on this network`}
-            table={[["Run", "Attacks", "Reached a crown jewel"], ...runsHere.map((r) => [shortTime(r.created_at), String(r.completed_episodes), percent(r.success_rate)])]}
+            table={[
+              ["Run", "Attacks", "Reached a crown jewel"],
+              ...runsHere.map((r) => [
+                shortTime(r.created_at),
+                String(r.completed_episodes),
+                percent(r.success_rate),
+              ]),
+            ]}
           >
             <TrendLine
-              points={[...runsHere].reverse().slice(-12).map((r) => ({
-                label: new Date(r.created_at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }),
-                value: r.success_rate,
-                detail: `${shortTime(r.created_at)}, ${r.completed_episodes} attacks, seed ${r.seed}`,
-              }))}
+              points={[...runsHere]
+                .reverse()
+                .slice(-12)
+                .map((r) => ({
+                  label: new Date(r.created_at).toLocaleTimeString(undefined, {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }),
+                  value: r.success_rate,
+                  detail: `${shortTime(r.created_at)}, ${r.completed_episodes} attacks, seed ${r.seed}`,
+                }))}
             />
           </ChartCard>
           <section className="panel flex flex-col">
@@ -406,7 +536,9 @@ function Simulation() {
               <p className="text-[13px] text-muted-foreground">Select one to replay it</p>
             </header>
             <ul className="max-h-[300px] divide-y divide-hairline overflow-y-auto">
-              {runsHere.length === 0 && <li className="px-5 py-4 text-[13px] text-muted-foreground">No saved runs yet.</li>}
+              {runsHere.length === 0 && (
+                <li className="px-5 py-4 text-[13px] text-muted-foreground">No saved runs yet.</li>
+              )}
               {runsHere.map((r) => {
                 const active = (selectedSavedId ?? latest.run?.simulation_id) === r.simulation_id;
                 return (
@@ -424,7 +556,9 @@ function Simulation() {
                       </span>
                       <span className="text-right text-[13px]">
                         <span className="block font-medium tabular">{percent(r.success_rate)}</span>
-                        <span className="block text-[12px] text-muted-foreground">{r.unique_paths} routes</span>
+                        <span className="block text-[12px] text-muted-foreground">
+                          {r.unique_paths} routes
+                        </span>
                       </span>
                     </button>
                   </li>

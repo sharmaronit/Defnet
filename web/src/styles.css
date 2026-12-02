@@ -372,3 +372,86 @@
     border-radius: 3px;
   }
 }
+
+/*
+ * Motion. One entrance per view (charts draw in, the graph builds column by
+ * column) plus the attack-route flow, and transitions that answer actions.
+ * All of it is switched off by the prefers-reduced-motion rule above.
+ */
+@keyframes dn-bar {
+  from {
+    transform: scaleX(0);
+  }
+}
+.dn-bar {
+  transform-origin: left center;
+  animation: dn-bar 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes dn-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.dn-draw {
+  stroke-dasharray: 1;
+  animation: dn-draw 900ms cubic-bezier(0.3, 0.6, 0.2, 1) both;
+}
+@keyframes dn-fade {
+  from {
+    opacity: 0;
+  }
+}
+.dn-fade {
+  animation: dn-fade 500ms ease-out both;
+}
+@keyframes dn-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.dn-rise {
+  transform-box: fill-box;
+  animation: dn-rise 450ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes dn-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+.dn-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dn-pop 380ms cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+}
+@keyframes dn-sweep {
+  from {
+    stroke-dasharray: 0 999;
+  }
+}
+.dn-sweep {
+  animation: dn-sweep 800ms cubic-bezier(0.3, 0.6, 0.2, 1) both;
+}
+/* packets moving along the attack route, in its direction */
+@keyframes dn-flow {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+.dn-flow {
+  stroke-dasharray: 5 11;
+  animation: dn-flow 1.2s linear infinite;
+}
+/* a new item arriving in a live list */
+@keyframes dn-arrive {
+  from {
+    background-color: color-mix(in oklab, var(--chart-4) 22%, transparent);
+  }
+}
+.dn-arrive {
+  animation: dn-arrive 1.6s ease-out;
+}

@@ -129,7 +129,7 @@ function ActionDialog({ action, onClose }: { action: PendingAction; onClose: () 
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div role="dialog" aria-modal="true" aria-labelledby="action-title" className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-xl">
+      <div role="dialog" aria-modal="true" aria-labelledby="action-title" className="animate-in fade-in zoom-in-95 duration-150 w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-xl">
         <h2 id="action-title" className="text-[18px] font-semibold">
           {action.title}
         </h2>
@@ -304,7 +304,7 @@ function Telemetry() {
               </section>
 
               {selected && (
-                <section className="panel p-6" aria-label={`${selected.hostname} details`}>
+                <section key={selected.endpoint_id} className="dn-fade panel p-6" aria-label={`${selected.hostname} details`}>
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
                       <h2 className="text-[22px] font-semibold">{selected.hostname}</h2>

@@ -329,17 +329,34 @@ export function NetworkFlow({
         })}
         {drawn
           .filter(({ e }) => routePairs.has(`${e.source}||${e.target}`))
-          .map(({ e, a, b }) => (
-            <path
-              key={`r-${e.source}-${e.target}`}
-              d={edgePath(a, b)}
-              fill="none"
-              stroke="var(--chart-2)"
-              strokeWidth={3.5}
-              strokeLinecap="round"
-              markerEnd="url(#nf-arrow-route)"
-            />
-          ))}
+          .map(({ e, a, b }) => {
+            const order = shownRoute.indexOf(e.target);
+            return (
+              <g key={`r-${e.source}-${e.target}`}>
+                <path
+                  d={edgePath(a, b)}
+                  pathLength={1}
+                  className="dn-draw"
+                  style={{ animationDelay: `${300 + Math.max(0, order - 1) * 180}ms` }}
+                  fill="none"
+                  stroke="var(--chart-2)"
+                  strokeWidth={3.5}
+                  strokeLinecap="round"
+                  markerEnd="url(#nf-arrow-route)"
+                />
+                {/* packets moving along the route, in the attack's direction */}
+                <path
+                  d={edgePath(a, b)}
+                  className="dn-flow"
+                  fill="none"
+                  stroke="var(--card)"
+                  strokeOpacity={0.75}
+                  strokeWidth={1.6}
+                  strokeLinecap="round"
+                />
+              </g>
+            );
+          })}
 
         {[...placed.values()].map((n) => {
           const step = shownRoute.indexOf(n.node_id) + 1;
@@ -380,155 +397,157 @@ export function NetworkFlow({
               aria-label={`${n.node_id}${n.is_critical_asset ? ", crown jewel" : n.is_entry_point ? ", entry point" : ""}${onRoute ? `, attack step ${step}` : ""}`}
               className={onSelect ? "cursor-pointer outline-none" : ""}
             >
-              {(() => {
-                const share = nodeTraffic?.[n.node_id] ?? 0;
-                if (!nodeTraffic || share < 0.03 || n.is_entry_point || n.is_critical_asset)
-                  return null;
-                const pad = 3 + Math.min(1, share / 0.25) * 7;
-                return (
-                  <rect
-                    x={-pad}
-                    y={-pad}
-                    width={CARD_W + pad * 2}
-                    height={CARD_H + pad * 2}
-                    rx={9 + pad}
-                    fill="none"
-                    stroke="var(--chart-4)"
-                    strokeOpacity={0.35 + Math.min(1, share / 0.25) * 0.5}
-                    strokeWidth={pad}
-                  />
-                );
-              })()}
-              <rect
-                width={CARD_W}
-                height={CARD_H}
-                rx={9}
-                fill="var(--card)"
-                stroke={
-                  isSel
-                    ? "var(--chart-1)"
-                    : onRoute
+              <g className="dn-rise" style={{ animationDelay: `${n.col * 90 + n.row * 20}ms` }}>
+                {(() => {
+                  const share = nodeTraffic?.[n.node_id] ?? 0;
+                  if (!nodeTraffic || share < 0.03 || n.is_entry_point || n.is_critical_asset)
+                    return null;
+                  const pad = 3 + Math.min(1, share / 0.25) * 7;
+                  return (
+                    <rect
+                      x={-pad}
+                      y={-pad}
+                      width={CARD_W + pad * 2}
+                      height={CARD_H + pad * 2}
+                      rx={9 + pad}
+                      fill="none"
+                      stroke="var(--chart-4)"
+                      strokeOpacity={0.35 + Math.min(1, share / 0.25) * 0.5}
+                      strokeWidth={pad}
+                    />
+                  );
+                })()}
+                <rect
+                  width={CARD_W}
+                  height={CARD_H}
+                  rx={9}
+                  fill="var(--card)"
+                  stroke={
+                    isSel
+                      ? "var(--chart-1)"
+                      : onRoute
+                        ? "var(--chart-2)"
+                        : n.is_critical_asset
+                          ? "var(--foreground)"
+                          : "var(--border)"
+                  }
+                  strokeWidth={isSel || onRoute ? 2 : n.is_critical_asset ? 1.5 : 1}
+                />
+                {/* icon tile */}
+                <rect
+                  x={8}
+                  y={9}
+                  width={32}
+                  height={32}
+                  rx={7}
+                  fill={
+                    onRoute
                       ? "var(--chart-2)"
                       : n.is_critical_asset
                         ? "var(--foreground)"
-                        : "var(--border)"
-                }
-                strokeWidth={isSel || onRoute ? 2 : n.is_critical_asset ? 1.5 : 1}
-              />
-              {/* icon tile */}
-              <rect
-                x={8}
-                y={9}
-                width={32}
-                height={32}
-                rx={7}
-                fill={
-                  onRoute
-                    ? "var(--chart-2)"
-                    : n.is_critical_asset
-                      ? "var(--foreground)"
-                      : "var(--muted)"
-                }
-              />
-              <Icon
-                x={16}
-                y={17}
-                width={16}
-                height={16}
-                color={onRoute || n.is_critical_asset ? "var(--card)" : "var(--muted-foreground)"}
-                strokeWidth={2}
-              />
-              <text x={48} y={22} className="fill-foreground text-[12.5px] font-medium">
-                {n.node_id.length > 15 ? `${n.node_id.slice(0, 14)}…` : n.node_id}
-              </text>
-              <text x={48} y={38} className="fill-muted-foreground text-[11px]">
-                {(n.node_type ?? "asset").length > 16
-                  ? `${(n.node_type ?? "").slice(0, 15)}…`
-                  : (n.node_type ?? "asset")}
-                {!severity && n.max_cvss != null ? `, CVSS ${n.max_cvss.toFixed(1)}` : ""}
-              </text>
-              {nodeTraffic &&
-                !n.is_entry_point &&
-                !n.is_critical_asset &&
-                (nodeTraffic[n.node_id] ?? 0) >= 0.03 && (
-                  <text
-                    x={CARD_W - 8}
-                    y={16}
-                    textAnchor="end"
-                    className="fill-foreground text-[11px] font-semibold"
-                  >
-                    {Math.round((nodeTraffic[n.node_id] ?? 0) * 100)}%
-                  </text>
+                        : "var(--muted)"
+                  }
+                />
+                <Icon
+                  x={16}
+                  y={17}
+                  width={16}
+                  height={16}
+                  color={onRoute || n.is_critical_asset ? "var(--card)" : "var(--muted-foreground)"}
+                  strokeWidth={2}
+                />
+                <text x={48} y={22} className="fill-foreground text-[12.5px] font-medium">
+                  {n.node_id.length > 15 ? `${n.node_id.slice(0, 14)}…` : n.node_id}
+                </text>
+                <text x={48} y={38} className="fill-muted-foreground text-[11px]">
+                  {(n.node_type ?? "asset").length > 16
+                    ? `${(n.node_type ?? "").slice(0, 15)}…`
+                    : (n.node_type ?? "asset")}
+                  {!severity && n.max_cvss != null ? `, CVSS ${n.max_cvss.toFixed(1)}` : ""}
+                </text>
+                {nodeTraffic &&
+                  !n.is_entry_point &&
+                  !n.is_critical_asset &&
+                  (nodeTraffic[n.node_id] ?? 0) >= 0.03 && (
+                    <text
+                      x={CARD_W - 8}
+                      y={16}
+                      textAnchor="end"
+                      className="fill-foreground text-[11px] font-semibold"
+                    >
+                      {Math.round((nodeTraffic[n.node_id] ?? 0) * 100)}%
+                    </text>
+                  )}
+                {n.is_entry_point && !onRoute && (
+                  <LogIn
+                    x={CARD_W - 20}
+                    y={6}
+                    width={13}
+                    height={13}
+                    color="var(--muted-foreground)"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
                 )}
-              {n.is_entry_point && !onRoute && (
-                <LogIn
-                  x={CARD_W - 20}
-                  y={6}
-                  width={13}
-                  height={13}
-                  color="var(--muted-foreground)"
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
-              )}
-              {n.is_critical_asset && (
-                <Crosshair
-                  x={CARD_W - 20}
-                  y={6}
-                  width={13}
-                  height={13}
-                  color="var(--foreground)"
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
-              )}
-              {live && (
-                <circle
-                  cx={CARD_W - 12}
-                  cy={CARD_H - 12}
-                  r={4.5}
-                  fill={live}
-                  stroke="var(--card)"
-                  strokeWidth={2}
-                />
-              )}
-              {severity && !live && (
-                <g transform={`translate(${CARD_W - 38} ${CARD_H - 20})`}>
-                  <rect width={30} height={14} rx={4} fill={sev.fill} />
-                  <text
-                    x={15}
-                    y={10.5}
-                    textAnchor="middle"
-                    fill={sev.ink}
-                    className="text-[10px] font-semibold"
-                  >
-                    {(n.max_cvss ?? 0) > 0 ? (n.max_cvss ?? 0).toFixed(1) : "–"}
-                  </text>
-                </g>
-              )}
-              {onRoute && (
-                <g transform="translate(-8 -8)">
+                {n.is_critical_asset && (
+                  <Crosshair
+                    x={CARD_W - 20}
+                    y={6}
+                    width={13}
+                    height={13}
+                    color="var(--foreground)"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                )}
+                {live && (
                   <circle
-                    cx={10}
-                    cy={10}
-                    r={10}
-                    fill="var(--chart-2)"
+                    cx={CARD_W - 12}
+                    cy={CARD_H - 12}
+                    r={4.5}
+                    fill={live}
                     stroke="var(--card)"
                     strokeWidth={2}
                   />
-                  <text
-                    x={10}
-                    y={14}
-                    textAnchor="middle"
-                    className="fill-white text-[11px] font-semibold"
-                  >
-                    {step}
-                  </text>
-                </g>
-              )}
-              <title>
-                {`${n.node_id} (${n.node_type ?? "asset"})${n.max_cvss != null ? `, highest CVSS ${n.max_cvss.toFixed(1)}` : ""}${n.is_entry_point ? ", entry point" : ""}${n.is_critical_asset ? ", crown jewel" : ""}`}
-              </title>
+                )}
+                {severity && !live && (
+                  <g transform={`translate(${CARD_W - 38} ${CARD_H - 20})`}>
+                    <rect width={30} height={14} rx={4} fill={sev.fill} />
+                    <text
+                      x={15}
+                      y={10.5}
+                      textAnchor="middle"
+                      fill={sev.ink}
+                      className="text-[10px] font-semibold"
+                    >
+                      {(n.max_cvss ?? 0) > 0 ? (n.max_cvss ?? 0).toFixed(1) : "–"}
+                    </text>
+                  </g>
+                )}
+                {onRoute && (
+                  <g transform="translate(-8 -8)">
+                    <circle
+                      cx={10}
+                      cy={10}
+                      r={10}
+                      fill="var(--chart-2)"
+                      stroke="var(--card)"
+                      strokeWidth={2}
+                    />
+                    <text
+                      x={10}
+                      y={14}
+                      textAnchor="middle"
+                      className="fill-white text-[11px] font-semibold"
+                    >
+                      {step}
+                    </text>
+                  </g>
+                )}
+                <title>
+                  {`${n.node_id} (${n.node_type ?? "asset"})${n.max_cvss != null ? `, highest CVSS ${n.max_cvss.toFixed(1)}` : ""}${n.is_entry_point ? ", entry point" : ""}${n.is_critical_asset ? ", crown jewel" : ""}`}
+                </title>
+              </g>
             </g>
           );
         })}

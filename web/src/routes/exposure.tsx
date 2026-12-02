@@ -189,9 +189,9 @@ function Exposure() {
                           <span className="font-medium text-foreground">{r.reached}</span> of {r.started}
                         </span>
                       </div>
-                      <span className="mt-1.5 block h-2.5 rounded-r-[4px] bg-muted" style={{ width: `${(r.started / funnelMax) * 100}%` }}>
+                      <span className="dn-bar mt-1.5 block h-2.5 rounded-r-[4px] bg-muted" style={{ width: `${(r.started / funnelMax) * 100}%` }}>
                         <span
-                          className="block h-full rounded-r-[4px]"
+                          className="dn-bar block h-full rounded-r-[4px]"
                           style={{ width: `${r.started ? (r.reached / r.started) * 100 : 0}%`, backgroundColor: "var(--chart-2)" }}
                         />
                       </span>
