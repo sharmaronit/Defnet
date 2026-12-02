@@ -31,9 +31,10 @@ except ImportError:
 from src.envs.defender_env import DefenderEnv
 
 
-def make_env(topology_path: str, cve_path: str, seed: int = 0):
+def make_env(topology_path: str, cve_path: str, seed: int = 0, patch_delay: int = 0, patch_cost: float = 0.0):
     def _init():
-        env = DefenderEnv(topology_path=topology_path, cve_path=cve_path, max_steps=50, seed=seed)
+        env = DefenderEnv(topology_path=topology_path, cve_path=cve_path, max_steps=50, seed=seed,
+                          patch_delay=patch_delay, patch_cost=patch_cost)
         env = Monitor(env)
         return env
     return _init
@@ -47,8 +48,8 @@ def main(args):
     Path(args.log_dir).mkdir(parents=True, exist_ok=True)
 
     n_envs = 4
-    env = DummyVecEnv([make_env(args.topology, args.cve_path, seed=i) for i in range(n_envs)])
-    eval_env = DummyVecEnv([make_env(args.topology, args.cve_path, seed=888)])
+    env = DummyVecEnv([make_env(args.topology, args.cve_path, seed=i, patch_delay=args.patch_delay, patch_cost=args.patch_cost) for i in range(n_envs)])
+    eval_env = DummyVecEnv([make_env(args.topology, args.cve_path, seed=888, patch_delay=args.patch_delay, patch_cost=args.patch_cost)])
 
     model = MaskablePPO(
         policy="MlpPolicy",
@@ -96,21 +97,23 @@ def main(args):
 
     # ---- Final evaluation vs. a do-nothing defender ----
     print("\nEvaluating trained defender...")
-    baseline = evaluate_blue(None, args.topology, args.cve_path, n_episodes=500)
-    trained = evaluate_blue(model, args.topology, args.cve_path, n_episodes=500)
+    baseline = evaluate_blue(None, args.topology, args.cve_path, n_episodes=500, patch_delay=args.patch_delay)
+    trained = evaluate_blue(model, args.topology, args.cve_path, n_episodes=500, patch_delay=args.patch_delay)
     print(f"No-op defender: critical assets protected in {baseline*100:.1f}% of episodes")
     print(f"Trained Blue:   critical assets protected in {trained*100:.1f}% of episodes")
     print(f"Improvement: +{(trained - baseline)*100:.1f}pp")
 
 
-def evaluate_blue(model, topology_path: str, cve_path: str, n_episodes: int = 500, seed: int = 12345) -> float:
+def evaluate_blue(model, topology_path: str, cve_path: str, n_episodes: int = 500, seed: int = 12345,
+                  patch_delay: int = 0) -> float:
     """Fraction of episodes in which no critical asset is compromised.
 
     ``model=None`` evaluates a defender that always takes the no-op action.
     """
     from src.envs.defender_env import NOOP_ACTION
 
-    env = DefenderEnv(topology_path=topology_path, cve_path=cve_path, max_steps=50, seed=seed)
+    env = DefenderEnv(topology_path=topology_path, cve_path=cve_path, max_steps=50, seed=seed,
+                      patch_delay=patch_delay)
     protected = 0
     for ep in range(n_episodes):
         obs, info = env.reset(seed=seed + ep)
@@ -135,5 +138,9 @@ if __name__ == "__main__":
     parser.add_argument("--output",   default="checkpoints/blue_agent.zip")
     parser.add_argument("--log_dir",  default="logs/blue")
     parser.add_argument("--timesteps", default=1_000_000, type=int)
+    parser.add_argument("--patch_delay", default=0, type=int,
+                        help="attacker moves before a patch takes effect (0 = instant)")
+    parser.add_argument("--patch_cost", default=0.0, type=float,
+                        help="reward cost per patch started (0 = free)")
     args = parser.parse_args()
     main(args)

@@ -23,6 +23,12 @@ def read_ingest_key() -> str:
     return match.group(1).strip()
 
 
+def copy_unix_script(source: Path, destination: Path) -> None:
+    """Copy a shell script with LF line endings (a Windows checkout may have CRLF, which breaks zsh)."""
+    data = source.read_bytes().replace(b"\r\n", b"\n")
+    destination.write_bytes(data)
+
+
 def add_zip_file(archive: zipfile.ZipFile, source: Path, archive_name: str, executable: bool) -> None:
     info = zipfile.ZipInfo.from_file(source, archive_name)
     info.create_system = 3
@@ -129,7 +135,7 @@ def build_macos(server_url: str, ingest_key: str, endpoint_id: str) -> Path:
     bundle_dir = OUTPUT_ROOT / "DefendNet-Mac-Connect"
     bundle_dir.mkdir(parents=True, exist_ok=True)
     agent = bundle_dir / "macos_heartbeat_agent.sh"
-    shutil.copy2(SCRIPT_DIR / "macos_heartbeat_agent.sh", agent)
+    copy_unix_script(SCRIPT_DIR / "macos_heartbeat_agent.sh", agent)
     launcher = bundle_dir / "Connect-Mac.command"
     launcher.write_text(
         "#!/bin/zsh\n"
@@ -153,7 +159,7 @@ def build_macos_demo(server_url: str, ingest_key: str) -> Path:
     bundle_dir = OUTPUT_ROOT / "DefendNet-Mac-Judges-Demo"
     bundle_dir.mkdir(parents=True, exist_ok=True)
     agent = bundle_dir / "macos_heartbeat_agent.sh"
-    shutil.copy2(SCRIPT_DIR / "macos_heartbeat_agent.sh", agent)
+    copy_unix_script(SCRIPT_DIR / "macos_heartbeat_agent.sh", agent)
     launcher = bundle_dir / "Run-Mac-Demo-Detection.command"
     launcher.write_text(
         "#!/bin/zsh\n"

@@ -90,14 +90,17 @@ def evaluate_red_vs_blue(
     cve_path: str,
     n_episodes: int = 200,
     seed: int = 42,
+    patch_delay: int = 0,
 ) -> dict:
     """Red moves, then Blue responds, until Red takes a critical asset (Red
     wins), is detected, or runs out of attacks (Blue wins). Seeded, so
-    different agent pairs face the same entry points and dice rolls."""
+    different agent pairs face the same entry points and dice rolls.
+    ``patch_delay`` applies the same patching rule as the training envs."""
     from src.graph.topology_loader import load_topology
     from src.graph.cve_tagger import load_cve_database, tag_graph
     from src.simulator.rule_based import AttackSimulator
     from src.envs.attacker_env import _build_obs, _build_action_mask, MAX_NODES
+    from src.envs.defender_env import PatchQueue
 
     graph = load_topology(topology_path)
     cve_db = load_cve_database(cve_path)
@@ -115,6 +118,7 @@ def evaluate_red_vs_blue(
         sim = AttackSimulator(g, max_steps=50, seed=rng.randint(0, 10**6))
         sim.reset()
         compromised = set(sim.compromised)
+        patch_queue = PatchQueue(delay=patch_delay)
 
         done = False
         step = 0
@@ -138,12 +142,13 @@ def evaluate_red_vs_blue(
             if sim.detected:
                 detected += 1
                 break  # attacker caught: Blue wins
+            patch_queue.tick(g)   # patches started earlier finish after this move
 
             # Defender turn
             obs_def = _build_obs(g, node_order)
-            def_mask = defender_action_mask(g, node_order)
+            def_mask = defender_action_mask(g, node_order, patch_queue)
             def_action, _ = blue_model.predict(obs_def, action_masks=def_mask, deterministic=False)
-            apply_defender_action(g, node_order, int(def_action))
+            apply_defender_action(g, node_order, int(def_action), patch_queue)
 
             step += 2
 
@@ -166,11 +171,12 @@ def evaluate_red_vs_blue(
 
 def _evaluate_round(red, blue, args) -> dict:
     n = args.eval_episodes
+    kw = dict(n_episodes=n, patch_delay=args.patch_delay)
     return {
-        "red_vs_blue": evaluate_red_vs_blue(red, blue, args.topology, args.cve_path, n_episodes=n),
-        "red_vs_no_defender": evaluate_red_vs_blue(red, NoopBlue(), args.topology, args.cve_path, n_episodes=n),
-        "random_red_vs_blue": evaluate_red_vs_blue(RandomRed(1), blue, args.topology, args.cve_path, n_episodes=n),
-        "random_red_vs_no_defender": evaluate_red_vs_blue(RandomRed(1), NoopBlue(), args.topology, args.cve_path, n_episodes=n),
+        "red_vs_blue": evaluate_red_vs_blue(red, blue, args.topology, args.cve_path, **kw),
+        "red_vs_no_defender": evaluate_red_vs_blue(red, NoopBlue(), args.topology, args.cve_path, **kw),
+        "random_red_vs_blue": evaluate_red_vs_blue(RandomRed(1), blue, args.topology, args.cve_path, **kw),
+        "random_red_vs_no_defender": evaluate_red_vs_blue(RandomRed(1), NoopBlue(), args.topology, args.cve_path, **kw),
     }
 
 
@@ -184,12 +190,14 @@ def main(args):
 
     def make_red_env(seed=0):
         def _init():
-            return Monitor(AttackerEnv(args.topology, args.cve_path, max_steps=50, seed=seed))
+            return Monitor(AttackerEnv(args.topology, args.cve_path, max_steps=50, seed=seed,
+                                       patch_delay=args.patch_delay))
         return _init
 
     def make_blue_env(seed=0):
         def _init():
-            return Monitor(DefenderEnv(args.topology, args.cve_path, max_steps=50, seed=seed))
+            return Monitor(DefenderEnv(args.topology, args.cve_path, max_steps=50, seed=seed,
+                                       patch_delay=args.patch_delay, patch_cost=args.patch_cost))
         return _init
 
     ppo_kwargs = dict(n_steps=2048, batch_size=64, n_epochs=10, learning_rate=3e-4,
@@ -249,7 +257,9 @@ def main(args):
         with open(output_dir / "marl_results.json", "w") as f:
             json.dump({"generated_at": datetime.now(timezone.utc).isoformat(),
                        "topology": args.topology, "steps_per_round": args.steps_per_round,
-                       "eval_episodes": args.eval_episodes, "results": round_results}, f, indent=2)
+                       "eval_episodes": args.eval_episodes,
+                       "patch_rules": {"delay": args.patch_delay, "cost": args.patch_cost},
+                       "results": round_results}, f, indent=2)
 
     r0["red_win_rate"] = r0["red_vs_blue"]["red_win_rate"]
     r0["blue_win_rate"] = r0["red_vs_blue"]["blue_win_rate"]
@@ -258,7 +268,9 @@ def main(args):
     with open(output_dir / "marl_results.json", "w") as f:
         json.dump({"generated_at": datetime.now(timezone.utc).isoformat(),
                    "topology": args.topology, "steps_per_round": args.steps_per_round,
-                   "eval_episodes": args.eval_episodes, "results": round_results}, f, indent=2)
+                   "eval_episodes": args.eval_episodes,
+                       "patch_rules": {"delay": args.patch_delay, "cost": args.patch_cost},
+                       "results": round_results}, f, indent=2)
 
     print("\nMARL training complete. Arms-race summary (Red win rate):")
     print("  round  RedvsBlue  Red-vs-none  RandRed-vs-Blue  RandRed-vs-none")
@@ -279,5 +291,9 @@ if __name__ == "__main__":
     parser.add_argument("--n_rounds",      default=4, type=int)
     parser.add_argument("--steps_per_round", default=150_000, type=int)
     parser.add_argument("--eval_episodes", default=1000, type=int)
+    parser.add_argument("--patch_delay",   default=0, type=int,
+                        help="attacker moves before a Blue patch takes effect (0 = instant)")
+    parser.add_argument("--patch_cost",    default=0.0, type=float,
+                        help="reward cost to Blue per patch started (0 = free)")
     args = parser.parse_args()
     main(args)

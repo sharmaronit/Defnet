@@ -59,6 +59,51 @@ CRITICAL_LOSS_PENALTY = 10.0
 PROTECTED_BONUS = 10.0
 
 
+class PatchQueue:
+    """
+    Optional, more realistic patching rules (off by default).
+
+    delay : number of attacker moves before a started patch takes effect.
+            0 keeps the original game, where a patch applies instantly.
+    cost  : reward cost charged to Blue for each patch it starts (change
+            window / engineering effort). Only DefenderEnv charges it.
+
+    Without these rules a patch is free and instant, so Blue can wait until
+    the attacker is one hop from the critical asset and patch it then; that is
+    why the original self-play was one-sided.
+    """
+
+    def __init__(self, delay: int = 0, cost: float = 0.0):
+        if delay < 0 or cost < 0:
+            raise ValueError("patch delay and cost must be >= 0")
+        self.delay = int(delay)
+        self.cost = float(cost)
+        self.pending: Dict[str, int] = {}   # node_id -> attacker moves left
+
+    @property
+    def active(self) -> bool:
+        return self.delay > 0
+
+    def reset(self) -> None:
+        self.pending.clear()
+
+    def schedule(self, node_id: str) -> None:
+        self.pending[node_id] = self.delay
+
+    def tick(self, graph: NetworkGraph) -> List[str]:
+        """Call once after every attacker move. Applies patches that are due."""
+        applied = []
+        for nid in list(self.pending):
+            self.pending[nid] -= 1
+            if self.pending[nid] <= 0:
+                del self.pending[nid]
+                node = graph.get_node(nid)
+                node.vulnerabilities = []
+                node.is_patched = True
+                applied.append(nid)
+        return applied
+
+
 def can_isolate(node) -> bool:
     """Isolation is allowed except on critical assets and internet-facing
     entry points: cutting those off is a business outage, not a defence
@@ -66,12 +111,15 @@ def can_isolate(node) -> bool:
     return not (node.is_isolated or node.is_critical_asset or node.is_entry_point)
 
 
-def defender_action_mask(graph: NetworkGraph, node_order: List[str]) -> np.ndarray:
+def defender_action_mask(
+    graph: NetworkGraph, node_order: List[str], patch_queue: Optional[PatchQueue] = None
+) -> np.ndarray:
     """Boolean mask of shape (DEFENDER_ACTION_DIM,) for the Blue agent."""
     mask = np.zeros(DEFENDER_ACTION_DIM, dtype=bool)
+    pending = patch_queue.pending if patch_queue is not None else {}
     for i, nid in enumerate(node_order):
         node = graph.get_node(nid)
-        if node.num_vulns > 0 and not node.is_patched:
+        if node.num_vulns > 0 and not node.is_patched and nid not in pending:
             mask[PATCH_OFFSET + i] = True
         if can_isolate(node):
             mask[ISOLATE_OFFSET + i] = True
@@ -90,18 +138,30 @@ def decode_defender_action(action: int, node_order: List[str]) -> Tuple[str, Opt
     return "noop", None
 
 
-def apply_defender_action(graph: NetworkGraph, node_order: List[str], action: int) -> Tuple[str, Optional[str]]:
+def apply_defender_action(
+    graph: NetworkGraph,
+    node_order: List[str],
+    action: int,
+    patch_queue: Optional[PatchQueue] = None,
+) -> Tuple[str, Optional[str]]:
     """
     Apply a Blue action to ``graph`` in place.
 
     Returns (kind, node_id) describing what actually changed. Invalid or
-    already-applied actions are reported as 'noop'.
+    already-applied actions are reported as 'noop'. With an active
+    ``patch_queue`` a patch is only started here and takes effect later
+    (see PatchQueue.tick); the return value is still 'patch'.
     """
     kind, nid = decode_defender_action(action, node_order)
     if kind == "patch":
         node = graph.get_node(nid)
         if node.is_patched or node.num_vulns == 0:
             return "noop", None
+        if patch_queue is not None and patch_queue.active:
+            if nid in patch_queue.pending:
+                return "noop", None
+            patch_queue.schedule(nid)
+            return kind, nid
         node.vulnerabilities = []
         node.is_patched = True
     elif kind == "isolate":
@@ -136,13 +196,18 @@ class DefenderEnv(gym.Env):
         max_steps: int = 50,
         seed: Optional[int] = None,
         attacker_policy=None,
+        patch_delay: int = 0,
+        patch_cost: float = 0.0,
     ):
         """
         attacker_policy : optional frozen Red policy (MaskablePPO-like). When
             None the attacker picks a random target it can still attack.
+        patch_delay, patch_cost : optional realistic patching rules (see
+            PatchQueue). Defaults keep the original instant, free patch.
         """
         super().__init__()
         self.attacker_policy = attacker_policy
+        self.patch_queue = PatchQueue(delay=patch_delay, cost=patch_cost)
         self.topology_path = topology_path
         self.cve_path = cve_path
         self.max_steps = max_steps
@@ -187,6 +252,7 @@ class DefenderEnv(gym.Env):
         self._sim.reset()
         self._compromised = set(self._sim.compromised)
         self._step_count = 0
+        self.patch_queue.reset()
 
         obs = _build_obs(self._graph, self._node_order)
         info = {
@@ -218,11 +284,16 @@ class DefenderEnv(gym.Env):
         # Attacker detected (a failed exploit was noticed): intrusion contained.
         attacker_evicted = (not terminated) and self._sim.detected
 
+        # Patches started earlier finish after this attacker move.
+        self.patch_queue.tick(self._graph)
+
         # --- Defender move ---
         if not terminated:
-            kind, _ = apply_defender_action(self._graph, self._node_order, action)
+            kind, _ = apply_defender_action(self._graph, self._node_order, action, self.patch_queue)
             if kind == "isolate":
                 reward -= ISOLATION_COST
+            elif kind == "patch":
+                reward -= self.patch_queue.cost
 
         # Ongoing availability cost of keeping nodes isolated
         n_isolated = sum(1 for nid in self._node_order if self._graph.get_node(nid).is_isolated)
@@ -250,7 +321,7 @@ class DefenderEnv(gym.Env):
 
     def _apply_defender_action(self, action: int):
         """Apply a Blue action using the shared padded layout."""
-        return apply_defender_action(self._graph, self._node_order, action)
+        return apply_defender_action(self._graph, self._node_order, action, self.patch_queue)
 
     def _choose_attacker_target(self) -> Optional[str]:
         """Pick the attacker's next target (frozen Red policy, else random)."""
@@ -275,11 +346,11 @@ class DefenderEnv(gym.Env):
     def _defender_action_mask(self) -> np.ndarray:
         """
         Valid defender actions:
-         - Patch: node has vulnerabilities and is not already patched
+         - Patch: node has vulnerabilities, is not patched and no patch is in progress
          - Isolate: node is not already isolated and is not a critical asset
          - No-op: always valid
         """
-        return defender_action_mask(self._graph, self._node_order)
+        return defender_action_mask(self._graph, self._node_order, self.patch_queue)
 
     def action_masks(self) -> np.ndarray:
         return self._defender_action_mask()

@@ -126,12 +126,15 @@ class AttackerEnv(gym.Env):
         seed: Optional[int] = None,
         transition_model=None,
         defender_policy=None,
+        patch_delay: int = 0,
     ):
         """
         defender_policy : optional frozen Blue policy (anything with
             ``predict(obs, action_masks=..., deterministic=...)``). When set,
             Blue responds after every Red move (opponent-conditioned training).
             When None, there is no active defender.
+        patch_delay : attacker moves before a Blue patch takes effect (same
+            rule as DefenderEnv; 0 = instant, the original game).
         """
         super().__init__()
         self.topology_path = topology_path
@@ -141,6 +144,8 @@ class AttackerEnv(gym.Env):
         self._rng = random.Random(seed)
         self.transition_model = transition_model
         self.defender_policy = defender_policy
+        from src.envs.defender_env import PatchQueue  # local: defender_env imports this module
+        self.patch_queue = PatchQueue(delay=patch_delay)
 
         # Load and tag graph
         self._base_graph = load_topology(topology_path)
@@ -188,6 +193,7 @@ class AttackerEnv(gym.Env):
         self._entry = self._sim.reset()
         self._compromised = set(self._sim.compromised)
         self._step_count = 0
+        self.patch_queue.reset()
 
         obs = _build_obs(self._graph, self._node_order)
         info = {
@@ -211,6 +217,7 @@ class AttackerEnv(gym.Env):
 
         critical_reached = any(ca in self._compromised for ca in self._graph.critical_assets)
         detected = self._sim.detected
+        self.patch_queue.tick(self._graph)   # Blue patches started earlier finish now
         if self.defender_policy is not None and not (critical_reached or detected):
             self._defender_turn()
         mask = self.action_masks()
@@ -236,9 +243,9 @@ class AttackerEnv(gym.Env):
         from src.envs.defender_env import defender_action_mask, apply_defender_action
 
         obs = _build_obs(self._graph, self._node_order)
-        mask = defender_action_mask(self._graph, self._node_order)
+        mask = defender_action_mask(self._graph, self._node_order, self.patch_queue)
         action, _ = self.defender_policy.predict(obs, action_masks=mask, deterministic=False)
-        apply_defender_action(self._graph, self._node_order, int(action))
+        apply_defender_action(self._graph, self._node_order, int(action), self.patch_queue)
 
     def action_masks(self) -> np.ndarray:
         """Called by MaskablePPO to get the valid action mask."""
