@@ -34,6 +34,7 @@ class ProviderContext:
     topology_key: str
     cve_path: str
     agent_path: Optional[str]
+    transition_engine: str = "rule_based"
 
 
 def _utc_now_iso() -> str:
@@ -75,6 +76,7 @@ class SimulationProvider(BaseDataProvider):
             agent_path=self.context.agent_path,
             n_episodes=n_episodes,
             seed=seed,
+            transition_engine=self.context.transition_engine,
         )
         eval_runs = int(result.get("evaluation_runs") or result.get("n_episodes") or n_episodes)
         success_runs = int(result.get("successful_runs") or round(float(result.get("success_rate", 0.0)) * eval_runs))

@@ -1,11 +1,14 @@
 """
-train_marl.py — 5-round alternating self-play training for Red vs Blue agents.
+train_marl.py — Alternating self-play: Red vs Blue against FROZEN opponents.
 
 Each round:
-  - Train Red  200K steps vs frozen Blue
-  - Train Blue 200K steps vs frozen Red
-
-This creates an arms-race dynamic visible in the evaluation curves.
+  - Snapshot Blue; train Red for N steps with that frozen Blue defending
+    after every Red move (AttackerEnv(defender_policy=...)).
+  - Snapshot Red; train Blue for N steps against that frozen Red
+    (DefenderEnv(attacker_policy=...)).
+  - Evaluate on fixed seeds: trained Red vs trained Blue, plus each agent
+    against a scripted opponent (no defender / random attacker) so the
+    arms race can be separated from plain improvement.
 
 Usage:
     python -m src.training.train_marl \
@@ -21,6 +24,8 @@ import argparse
 import json
 import random
 import sys
+import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -29,6 +34,7 @@ project_root = Path(__file__).parent.parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
+import torch  # noqa: F401  (import before sklearn-using modules on Windows)
 import numpy as np
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv
@@ -40,33 +46,41 @@ except ImportError:
     HAS_SB3_CONTRIB = False
 
 from src.envs.attacker_env import AttackerEnv
-from src.envs.defender_env import DefenderEnv
-from src.envs.marl_env import DefendNetMARLEnv
+from src.envs.defender_env import DefenderEnv, defender_action_mask, apply_defender_action, NOOP_ACTION
+
+
+class RandomRed:
+    """Uniform over valid Red actions (scripted baseline opponent)."""
+
+    def __init__(self, seed: int = 0):
+        self._rng = np.random.default_rng(seed)
+
+    def predict(self, obs, action_masks=None, deterministic=False):
+        return int(self._rng.choice(np.flatnonzero(action_masks))), None
+
+
+class NoopBlue:
+    """Defender that never acts (scripted baseline opponent)."""
+
+    def predict(self, obs, action_masks=None, deterministic=False):
+        return NOOP_ACTION, None
+
+
+def frozen_copy(model, scratch_dir: Path, name: str):
+    """Independent CPU copy of a policy: later training does not change it."""
+    path = scratch_dir / f"{name}.zip"
+    model.save(str(path))
+    return MaskablePPO.load(str(path), device="cpu")
 
 
 # ---------------------------------------------------------------------------
 # Evaluation helpers
 # ---------------------------------------------------------------------------
 
-def evaluate_red_vs_rule_based(
-    red_model,
-    topology_path: str,
-    cve_path: str,
-    n_episodes: int = 200,
-) -> float:
-    """Return attack success rate of red agent vs. rule-based defender."""
-    env = AttackerEnv(topology_path=topology_path, cve_path=cve_path, max_steps=50)
-    successes = 0
-    for _ in range(n_episodes):
-        obs, info = env.reset()
-        done = False
-        while not done:
-            action, _ = red_model.predict(obs, action_masks=info["action_mask"], deterministic=True)
-            obs, reward, terminated, truncated, info = env.step(int(action))
-            done = terminated or truncated
-            if terminated:
-                successes += 1
-    return successes / n_episodes
+def evaluate_red_vs_rule_based(red_model, topology_path: str, cve_path: str, n_episodes: int = 200) -> float:
+    """Red success rate with no active defender (seeded)."""
+    from src.training.train_red import evaluate_red
+    return evaluate_red(red_model, topology_path, cve_path, n_episodes=n_episodes, deterministic=False)
 
 
 def evaluate_red_vs_blue(
@@ -75,8 +89,11 @@ def evaluate_red_vs_blue(
     topology_path: str,
     cve_path: str,
     n_episodes: int = 200,
+    seed: int = 42,
 ) -> dict:
-    """Evaluate red vs blue in the MARL environment. Returns win rates."""
+    """Red moves, then Blue responds, until Red takes a critical asset (Red
+    wins), is detected, or runs out of attacks (Blue wins). Seeded, so
+    different agent pairs face the same entry points and dice rolls."""
     from src.graph.topology_loader import load_topology
     from src.graph.cve_tagger import load_cve_database, tag_graph
     from src.simulator.rule_based import AttackSimulator
@@ -87,7 +104,9 @@ def evaluate_red_vs_blue(
 
     red_wins = 0
     blue_wins = 0
-    rng = random.Random(42)
+    detected = 0
+    rng = random.Random(seed)
+    torch.manual_seed(seed)
 
     for ep_idx in range(n_episodes):
         g = graph.deep_copy()
@@ -104,7 +123,7 @@ def evaluate_red_vs_blue(
         while not done and step < 100:
             # Attacker turn
             obs = _build_obs(g, node_order)
-            mask = _build_action_mask(g, node_order, compromised)
+            mask = _build_action_mask(g, node_order, compromised, sim.exhausted_targets)
             if not mask.any():
                 break
             action, _ = red_model.predict(obs, action_masks=mask, deterministic=False)
@@ -116,30 +135,15 @@ def evaluate_red_vs_blue(
                 episode_result = "red_win"
                 done = True
                 break
+            if sim.detected:
+                detected += 1
+                break  # attacker caught: Blue wins
 
             # Defender turn
             obs_def = _build_obs(g, node_order)
-            def_mask = np.zeros(2 * MAX_NODES, dtype=bool)
-            for i, nid in enumerate(node_order):
-                node = g.get_node(nid)
-                if node.num_vulns > 0 and not node.is_patched:
-                    def_mask[i] = True
-                if not node.is_isolated:
-                    def_mask[MAX_NODES + i] = True
-
+            def_mask = defender_action_mask(g, node_order)
             def_action, _ = blue_model.predict(obs_def, action_masks=def_mask, deterministic=False)
-            def_action = int(def_action)
-            n = len(node_order)
-            if def_action < n:
-                nid = node_order[def_action]
-                node = g.get_node(nid)
-                node.vulnerabilities = []
-                node.is_patched = True
-            elif def_action < 2 * n:
-                idx = def_action - n
-                if idx < n:
-                    nid = node_order[idx]
-                    g.get_node(nid).is_isolated = True
+            apply_defender_action(g, node_order, int(def_action))
 
             step += 2
 
@@ -151,6 +155,7 @@ def evaluate_red_vs_blue(
     return {
         "red_win_rate": red_wins / n_episodes,
         "blue_win_rate": blue_wins / n_episodes,
+        "detection_rate": detected / n_episodes,
         "n_episodes": n_episodes,
     }
 
@@ -159,16 +164,23 @@ def evaluate_red_vs_blue(
 # Main alternating training loop
 # ---------------------------------------------------------------------------
 
+def _evaluate_round(red, blue, args) -> dict:
+    n = args.eval_episodes
+    return {
+        "red_vs_blue": evaluate_red_vs_blue(red, blue, args.topology, args.cve_path, n_episodes=n),
+        "red_vs_no_defender": evaluate_red_vs_blue(red, NoopBlue(), args.topology, args.cve_path, n_episodes=n),
+        "random_red_vs_blue": evaluate_red_vs_blue(RandomRed(1), blue, args.topology, args.cve_path, n_episodes=n),
+        "random_red_vs_no_defender": evaluate_red_vs_blue(RandomRed(1), NoopBlue(), args.topology, args.cve_path, n_episodes=n),
+    }
+
+
 def main(args):
     if not HAS_SB3_CONTRIB:
         raise ImportError("sb3-contrib not installed.")
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-
-    # ---- Load or create initial agents ----
-    red_path = args.red_start
-    blue_path = args.blue_start
+    scratch = Path(tempfile.mkdtemp(prefix="marl_frozen_"))   # TEMP is on D:
 
     def make_red_env(seed=0):
         def _init():
@@ -180,82 +192,81 @@ def main(args):
             return Monitor(DefenderEnv(args.topology, args.cve_path, max_steps=50, seed=seed))
         return _init
 
-    # Initialise red agent
-    red_env = DummyVecEnv([make_red_env(i) for i in range(4)])
-    if red_path and Path(red_path).exists():
-        print(f"Loading red agent from {red_path}")
-        red_model = MaskablePPO.load(red_path, env=red_env)
+    ppo_kwargs = dict(n_steps=2048, batch_size=64, n_epochs=10, learning_rate=3e-4,
+                      ent_coef=0.01, verbose=0, seed=42, device="cpu")
+
+    red_env = DummyVecEnv([make_red_env(100 + i) for i in range(4)])
+    if args.red_start and Path(args.red_start).exists():
+        print(f"Loading red agent from {args.red_start}")
+        red_model = MaskablePPO.load(args.red_start, env=red_env, device="cpu")
     else:
         print("Creating new red agent")
-        red_model = MaskablePPO("MlpPolicy", red_env, n_steps=2048, batch_size=64,
-                                n_epochs=10, learning_rate=3e-4, ent_coef=0.01,
-                                verbose=0, seed=42, tensorboard_log=str(output_dir / "tb"))
+        red_model = MaskablePPO("MlpPolicy", red_env, **ppo_kwargs)
 
-    # Initialise blue agent
-    blue_env = DummyVecEnv([make_blue_env(i) for i in range(4)])
-    if blue_path and Path(blue_path).exists():
-        print(f"Loading blue agent from {blue_path}")
-        blue_model = MaskablePPO.load(blue_path, env=blue_env)
+    blue_env = DummyVecEnv([make_blue_env(200 + i) for i in range(4)])
+    if args.blue_start and Path(args.blue_start).exists():
+        print(f"Loading blue agent from {args.blue_start}")
+        blue_model = MaskablePPO.load(args.blue_start, env=blue_env, device="cpu")
     else:
         print("Creating new blue agent")
-        blue_model = MaskablePPO("MlpPolicy", blue_env, n_steps=2048, batch_size=64,
-                                 n_epochs=10, learning_rate=3e-4, ent_coef=0.01,
-                                 verbose=0, seed=42, tensorboard_log=str(output_dir / "tb"))
+        blue_model = MaskablePPO("MlpPolicy", blue_env, **ppo_kwargs)
 
-    # ---- Alternating training ----
     round_results = []
-    steps_per_round = args.steps_per_round
+    r0 = _evaluate_round(red_model, blue_model, args)
+    r0["round"] = 0
+    round_results.append(r0)
+    print(f"Round 0 (starting agents): Red vs Blue {r0['red_vs_blue']['red_win_rate']*100:.1f}% Red wins")
 
     for round_num in range(1, args.n_rounds + 1):
-        print(f"\n{'='*60}")
-        print(f"  MARL ROUND {round_num}/{args.n_rounds}")
-        print(f"{'='*60}")
+        print(f"\n{'='*60}\n  MARL ROUND {round_num}/{args.n_rounds}\n{'='*60}")
 
-        # --- Train Red (freeze Blue) ---
-        print(f"  [Round {round_num}] Training Red for {steps_per_round:,} steps...")
+        # --- Train Red against a frozen snapshot of the current Blue ---
+        frozen_blue = frozen_copy(blue_model, scratch, f"blue_r{round_num}")
+        red_env.env_method("set_defender_policy", frozen_blue)
         red_model.set_env(red_env)
-        red_model.learn(total_timesteps=steps_per_round, reset_num_timesteps=False, progress_bar=True)
-
-        red_success = evaluate_red_vs_rule_based(red_model, args.topology, args.cve_path)
-        print(f"  Red success rate (vs rule-based): {red_success*100:.1f}%")
-
+        red_model.learn(total_timesteps=args.steps_per_round, reset_num_timesteps=False)
         red_model.save(str(output_dir / f"red_round_{round_num}.zip"))
 
-        # --- Train Blue (freeze Red) ---
-        print(f"  [Round {round_num}] Training Blue for {steps_per_round:,} steps...")
+        # --- Train Blue against a frozen snapshot of the new Red ---
+        frozen_red = frozen_copy(red_model, scratch, f"red_r{round_num}")
+        blue_env.env_method("set_attacker_policy", frozen_red)
         blue_model.set_env(blue_env)
-        blue_model.learn(total_timesteps=steps_per_round, reset_num_timesteps=False, progress_bar=True)
-
+        blue_model.learn(total_timesteps=args.steps_per_round, reset_num_timesteps=False)
         blue_model.save(str(output_dir / f"blue_round_{round_num}.zip"))
 
-        # --- Evaluate Red vs Blue ---
-        print(f"  [Round {round_num}] Evaluating Red vs Blue...")
-        results = evaluate_red_vs_blue(
-            red_model, blue_model,
-            args.topology, args.cve_path,
-            n_episodes=100,
-        )
-        results["round"] = round_num
-        results["red_vs_rule_based"] = red_success
-        round_results.append(results)
+        res = _evaluate_round(red_model, blue_model, args)
+        res["round"] = round_num
+        round_results.append(res)
+        print(f"  Red vs Blue:          Red wins {res['red_vs_blue']['red_win_rate']*100:.1f}%")
+        print(f"  Red vs no defender:   {res['red_vs_no_defender']['red_win_rate']*100:.1f}%")
+        print(f"  Random Red vs Blue:   {res['random_red_vs_blue']['red_win_rate']*100:.1f}%")
+        print(f"  Random Red vs none:   {res['random_red_vs_no_defender']['red_win_rate']*100:.1f}%")
 
-        print(f"  Red win rate:  {results['red_win_rate']*100:.1f}%")
-        print(f"  Blue win rate: {results['blue_win_rate']*100:.1f}%")
+        # Flat fields kept for older consumers of marl_results.json
+        res["red_win_rate"] = res["red_vs_blue"]["red_win_rate"]
+        res["blue_win_rate"] = res["red_vs_blue"]["blue_win_rate"]
 
-    # ---- Save final agents and results ----
+        with open(output_dir / "marl_results.json", "w") as f:
+            json.dump({"generated_at": datetime.now(timezone.utc).isoformat(),
+                       "topology": args.topology, "steps_per_round": args.steps_per_round,
+                       "eval_episodes": args.eval_episodes, "results": round_results}, f, indent=2)
+
+    r0["red_win_rate"] = r0["red_vs_blue"]["red_win_rate"]
+    r0["blue_win_rate"] = r0["red_vs_blue"]["blue_win_rate"]
     red_model.save(str(output_dir / "red_final.zip"))
     blue_model.save(str(output_dir / "blue_final.zip"))
+    with open(output_dir / "marl_results.json", "w") as f:
+        json.dump({"generated_at": datetime.now(timezone.utc).isoformat(),
+                   "topology": args.topology, "steps_per_round": args.steps_per_round,
+                   "eval_episodes": args.eval_episodes, "results": round_results}, f, indent=2)
 
-    results_path = output_dir / "marl_results.json"
-    with open(results_path, "w") as f:
-        json.dump(round_results, f, indent=2)
-
-    print(f"\nMARL training complete.")
-    print(f"Final agents: {output_dir}/red_final.zip, {output_dir}/blue_final.zip")
-    print(f"Round results: {results_path}")
-    print("\nArms-race summary:")
+    print("\nMARL training complete. Arms-race summary (Red win rate):")
+    print("  round  RedvsBlue  Red-vs-none  RandRed-vs-Blue  RandRed-vs-none")
     for r in round_results:
-        print(f"  Round {r['round']}: Red={r['red_win_rate']*100:.1f}%  Blue={r['blue_win_rate']*100:.1f}%")
+        print(f"  {r['round']:>5}  {r['red_vs_blue']['red_win_rate']*100:8.1f}%  "
+              f"{r['red_vs_no_defender']['red_win_rate']*100:10.1f}%  "
+              f"{r['random_red_vs_blue']['red_win_rate']*100:14.1f}%  "
+              f"{r['random_red_vs_no_defender']['red_win_rate']*100:14.1f}%")
 
 
 if __name__ == "__main__":
@@ -265,7 +276,8 @@ if __name__ == "__main__":
     parser.add_argument("--red_start",     default="checkpoints/red_agent.zip")
     parser.add_argument("--blue_start",    default="checkpoints/blue_agent.zip")
     parser.add_argument("--output_dir",    default="checkpoints/marl")
-    parser.add_argument("--n_rounds",      default=5, type=int)
-    parser.add_argument("--steps_per_round", default=200_000, type=int)
+    parser.add_argument("--n_rounds",      default=4, type=int)
+    parser.add_argument("--steps_per_round", default=150_000, type=int)
+    parser.add_argument("--eval_episodes", default=1000, type=int)
     args = parser.parse_args()
     main(args)

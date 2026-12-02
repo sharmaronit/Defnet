@@ -88,6 +88,20 @@ def recommended_episode_limit(
 
 
 # ---------------------------------------------------------------------------
+# Shared game rules (used by every environment, analyzer and the optimizer)
+# ---------------------------------------------------------------------------
+
+#: Attempts allowed per target before it is "burned" for this episode.
+DEFAULT_MAX_ATTEMPTS = 2
+#: Chance that a FAILED exploit attempt is detected, ending the intrusion.
+#: Without this the attacker can try every reachable target at no cost, so
+#: the order of attacks (i.e. strategy) barely matters.
+DEFAULT_DETECTION_PROB = 0.2
+#: Reward given to the attacker when it is detected.
+DETECTION_PENALTY = -2.0
+
+
+# ---------------------------------------------------------------------------
 # AttackSimulator
 # ---------------------------------------------------------------------------
 
@@ -109,16 +123,35 @@ class AttackSimulator:
         self,
         graph: NetworkGraph,
         max_steps: int = 50,
-        max_attempts_per_target: int = 2,
+        max_attempts_per_target: int = DEFAULT_MAX_ATTEMPTS,
         seed: Optional[int] = None,
+        transition_model=None,
+        detection_prob: float = DEFAULT_DETECTION_PROB,
     ):
+        """
+        transition_model : TransitionModel or None
+            When given (e.g. ``GNNTransition``), the learned model supplies the
+            probability that a *first* attempt on a target succeeds. Validity
+            rules (reachability, patched/isolated targets, attempt limits) and
+            the retry decay stay rule-based so both engines play the same game.
+            When None, the hand-written rule-based probability is used.
+        detection_prob : float
+            Probability that a failed exploit attempt is detected. Detection
+            ends the episode (attacker evicted). Rolled from its own random
+            stream so success rolls stay paired across patched / unpatched
+            graphs (common random numbers in the patch optimizer).
+        """
         self.graph = graph
         self.max_steps = max_steps
         self.max_attempts_per_target = max_attempts_per_target
+        self.transition_model = transition_model
+        self.detection_prob = float(detection_prob)
         self._rng = random.Random(seed)
+        self._detect_rng = random.Random(None if seed is None else (seed * 7919 + 0xD37EC7) % (2**61))
         self._step_count = 0
         self._compromised: set = set()
         self._done = False
+        self._detected = False
         self._attempts_by_target: Dict[str, int] = {}
 
     @staticmethod
@@ -189,6 +222,19 @@ class AttackSimulator:
         p_success = best_path_probability * critical_hardening * attempt_decay * detection_drag
         return max(0.0, min(0.88, p_success))
 
+    def success_probability(self, target_node_id: str, attempts: int = 0) -> float:
+        """P(attack on target succeeds) under the configured transition engine."""
+        if self.transition_model is None:
+            return self._best_compromise_probability(target_node_id, attempts)
+        p_first = float(self.transition_model.target_success_probability(self.graph, target_node_id))
+        return max(0.0, min(0.95, p_first * (0.62 ** attempts)))
+
+    @property
+    def transition_engine(self) -> str:
+        if self.transition_model is None:
+            return "rule_based"
+        return getattr(self.transition_model, "engine_name", "learned")
+
     # ------------------------------------------------------------------
     # Episode control
     # ------------------------------------------------------------------
@@ -210,6 +256,7 @@ class AttackSimulator:
         self.graph.reset_runtime_state()
         self._step_count = 0
         self._done = False
+        self._detected = False
         self._attempts_by_target = {}
 
         # Choose entry point
@@ -265,14 +312,18 @@ class AttackSimulator:
         # Stochastic compromise attempt with edge + vector constraints and retry decay.
         self._attempts_by_target[action_node_id] = attempts + 1
 
-        p_success = self._best_compromise_probability(action_node_id, attempts)
+        p_success = self.success_probability(action_node_id, attempts)
         if self._rng.random() < p_success:
             target.is_compromised = True
             self._compromised.add(action_node_id)
             reward += 10.0 if target.is_critical_asset else 1.0
+        elif self.detection_prob > 0 and self._detect_rng.random() < self.detection_prob:
+            self._detected = True
+            reward += DETECTION_PENALTY
 
         done = (
-            self._step_count >= self.max_steps
+            self._detected
+            or self._step_count >= self.max_steps
             or (target.is_critical_asset and target.is_compromised)
         )
         self._done = done
@@ -287,10 +338,35 @@ class AttackSimulator:
         return list(self._compromised)
 
     @property
+    def detected(self) -> bool:
+        """True once a failed attempt has been detected (episode over)."""
+        return self._detected
+
+    @property
+    def done(self) -> bool:
+        return self._done
+
+    @property
+    def exhausted_targets(self) -> set:
+        """Targets whose attempt budget is used up (further attacks are wasted)."""
+        return {n for n, a in self._attempts_by_target.items() if a >= self.max_attempts_per_target}
+
+    @property
     def reachable_targets(self) -> List[str]:
         """Nodes reachable from current compromised set, not yet compromised."""
         reachable = set(self.graph.reachable_from(list(self._compromised)))
         return [n for n in reachable if n not in self._compromised]
+
+    @property
+    def attackable_targets(self) -> List[str]:
+        """Reachable targets that can still be attacked usefully (sorted)."""
+        exhausted = self.exhausted_targets
+        return sorted(
+            n for n in self.reachable_targets
+            if n not in exhausted
+            and not self.graph.get_node(n).is_patched
+            and not self.graph.get_node(n).is_isolated
+        )
 
     # ------------------------------------------------------------------
     # Batch simulation (for data generation + patch optimizer)

@@ -14,6 +14,7 @@ param(
 
     [int]$PollSeconds = 5,
     [int]$BatchSize = 25,
+    [string]$ProtectedPorts = '22,80,443,445,3389,5432',
 
     [string]$InstallDir = "$env:ProgramData\\DefendNet\\SysmonForwarder",
     [string]$TaskName = 'DefendNetSysmonForwarder',
@@ -73,6 +74,7 @@ function Write-ForwarderEnv {
         [string]$EnvTargetNode,
         [int]$EnvPollSeconds,
         [int]$EnvBatchSize,
+        [string]$EnvProtectedPorts,
         [string]$StatePath,
         [string]$IpMapPath
     )
@@ -86,6 +88,7 @@ function Write-ForwarderEnv {
         "DEFENDNET_TARGET_NODE=$EnvTargetNode",
         "DEFENDNET_POLL_SECONDS=$EnvPollSeconds",
         "DEFENDNET_BATCH_SIZE=$EnvBatchSize",
+        "DEFENDNET_PROTECTED_PORTS=$EnvProtectedPorts",
         "DEFENDNET_STATE_PATH=$StatePath",
         "DEFENDNET_IP_NODE_MAP_PATH=$IpMapPath"
     )
@@ -236,6 +239,7 @@ Write-ForwarderEnv `
     -EnvTargetNode $TargetNode `
     -EnvPollSeconds $PollSeconds `
     -EnvBatchSize $BatchSize `
+    -EnvProtectedPorts $ProtectedPorts `
     -StatePath $statePath `
     -IpMapPath $ipMapPath
 

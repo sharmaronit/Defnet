@@ -19,7 +19,7 @@ from src.integrations.telemetry_mapping import (
     build_patch_results_from_events,
     normalize_events,
 )
-from src.integrations.telemetry_store import read_ingested_events
+from web.backend.database import get_telemetry_events
 
 
 @dataclass
@@ -99,16 +99,8 @@ class TelemetryClient:
             raise RuntimeError(f"telemetry_request_failed:{exc}") from exc
 
     def _load_local_events(self, topology_key: str) -> list[Dict[str, Any]]:
-        payload = read_ingested_events(self.project_root)
-        raw_events = payload.get("events", [])
-        source_topology = payload.get("topology")
-
-        if source_topology and source_topology != topology_key:
-            filtered = [evt for evt in raw_events if evt.get("topology") == topology_key]
-        else:
-            filtered = raw_events
-
-        return normalize_events(filtered, default_topology=topology_key)
+        events = get_telemetry_events(topology_key, 5000)
+        return normalize_events(events, default_topology=topology_key)
 
     def fetch_attack_analysis(
         self,

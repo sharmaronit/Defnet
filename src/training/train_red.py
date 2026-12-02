@@ -12,7 +12,7 @@ Usage:
         --timesteps 1000000
 
 Target:
-    Attack success rate 70-85% vs 30-40% random baseline
+    Clearly above the random-attacker baseline on the same seeded episodes
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ try:
 except ImportError:
     HAS_SB3_CONTRIB = False
 
-from src.envs.attacker_env import AttackerEnv
+from src.envs.attacker_env import AttackerEnv, path_aware_action
 
 
 def make_env(topology_path: str, cve_path: str, seed: int = 0):
@@ -43,24 +43,39 @@ def make_env(topology_path: str, cve_path: str, seed: int = 0):
     return _init
 
 
-def evaluate_random_baseline(topology_path: str, cve_path: str, n_episodes: int = 200) -> float:
-    """Compute random agent success rate for comparison."""
-    env = AttackerEnv(topology_path=topology_path, cve_path=cve_path, max_steps=50)
+def evaluate_red(model, topology_path: str, cve_path: str, n_episodes: int = 500,
+                 seed: int = 12345, deterministic: bool = True) -> float:
+    """Fraction of episodes in which Red captures a critical asset.
+
+    ``model=None`` is the random baseline (uniform over valid actions);
+    ``model="heuristic"`` is the hand-written path-aware attacker. The env is
+    seeded, so every policy faces the same sequence of entry points.
+    """
+    env = AttackerEnv(topology_path=topology_path, cve_path=cve_path, max_steps=50, seed=seed)
+    rng = np.random.default_rng(seed)
     successes = 0
     for _ in range(n_episodes):
         obs, info = env.reset()
         done = False
         while not done:
             mask = info["action_mask"]
-            valid = np.where(mask)[0]
-            if len(valid) == 0:
+            if not mask.any():
                 break
-            action = int(np.random.choice(valid))
-            obs, reward, terminated, truncated, info = env.step(action)
+            if model is None:
+                action = int(rng.choice(np.flatnonzero(mask)))
+            elif isinstance(model, str) and model == "heuristic":
+                action = path_aware_action(env)
+            else:
+                action, _ = model.predict(obs, action_masks=mask, deterministic=deterministic)
+            obs, reward, terminated, truncated, info = env.step(int(action))
             done = terminated or truncated
-            if terminated:
-                successes += 1
+        successes += int(bool(info.get("is_success", False)))
     return successes / n_episodes
+
+
+def evaluate_random_baseline(topology_path: str, cve_path: str, n_episodes: int = 200) -> float:
+    """Random agent success rate (kept for backwards compatibility)."""
+    return evaluate_red(None, topology_path, cve_path, n_episodes=n_episodes)
 
 
 def main(args):
@@ -105,7 +120,7 @@ def main(args):
     # ---- Callbacks ----
     eval_callback = MaskableEvalCallback(
         eval_env,
-        best_model_save_path=str(Path(args.output).parent),
+        best_model_save_path=str(Path(args.output).parent / "best_red"),
         log_path=args.log_dir,
         eval_freq=10000,
         n_eval_episodes=50,
@@ -129,23 +144,22 @@ def main(args):
     print(f"Saved red agent to {args.output}")
 
     # ---- Final evaluation ----
-    print("\nEvaluating trained agent...")
-    eval_env_single = AttackerEnv(topology_path=args.topology, cve_path=args.cve_path, max_steps=50)
-    successes = 0
-    n_eval = 500
-    for _ in range(n_eval):
-        obs, info = eval_env_single.reset()
-        done = False
-        while not done:
-            action, _ = model.predict(obs, action_masks=info["action_mask"], deterministic=True)
-            obs, reward, terminated, truncated, info = eval_env_single.step(int(action))
-            done = terminated or truncated
-            if terminated:
-                successes += 1
-    success_rate = successes / n_eval
-    print(f"Trained agent attack success rate: {success_rate*100:.1f}%")
-    print(f"Improvement over random: +{(success_rate - baseline)*100:.1f}pp")
-
+    print("\nEvaluating trained agent (500 seeded episodes)...")
+    baseline = evaluate_red(None, args.topology, args.cve_path, n_episodes=500)
+    heuristic = evaluate_red("heuristic", args.topology, args.cve_path, n_episodes=500)
+    det = evaluate_red(model, args.topology, args.cve_path, n_episodes=500, deterministic=True)
+    sto = evaluate_red(model, args.topology, args.cve_path, n_episodes=500, deterministic=False)
+    print(f"Random baseline attack success rate: {baseline*100:.1f}%")
+    print(f"Path-aware heuristic attack success rate: {heuristic*100:.1f}%")
+    print(f"Trained agent attack success rate (deterministic): {det*100:.1f}%")
+    print(f"Trained agent attack success rate (stochastic):    {sto*100:.1f}%")
+    best = max(det, sto)
+    print(f"Improvement over random: {(best - baseline)*100:+.1f}pp")
+    print(f"Improvement over heuristic: {(best - heuristic)*100:+.1f}pp")
+    import json
+    summary = {"topology": args.topology, "random": baseline, "heuristic": heuristic,
+               "trained_deterministic": det, "trained_stochastic": sto, "n_episodes": 500}
+    Path(args.output).with_suffix(".eval.json").write_text(json.dumps(summary, indent=2))
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

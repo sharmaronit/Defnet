@@ -1,5 +1,5 @@
 param(
-    [string]$ApiBaseUrl = 'http://127.0.0.1:8000',
+    [string]$ApiBaseUrl = 'http://127.0.0.1:8010',
     [string]$Topology = 'enterprise_20n',
     [ValidateSet('pure', 'enriched')]
     [string]$Mode = 'enriched',
@@ -77,7 +77,7 @@ $patchBody = @{
     topology = $Topology
     n_baseline = $NBaseline
     n_eval_per_patch = $NEvalPerPatch
-    data_source = 'telemetry'
+    data_source = 'simulation'
     telemetry_weight = $TelemetryWeight
 } | ConvertTo-Json
 

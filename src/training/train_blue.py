@@ -72,7 +72,7 @@ def main(args):
 
     eval_callback = MaskableEvalCallback(
         eval_env,
-        best_model_save_path=str(Path(args.output).parent),
+        best_model_save_path=str(Path(args.output).parent / "best_blue"),
         log_path=args.log_dir,
         eval_freq=10000,
         n_eval_episodes=50,
@@ -93,6 +93,39 @@ def main(args):
     )
     model.save(args.output)
     print(f"Saved blue agent to {args.output}")
+
+    # ---- Final evaluation vs. a do-nothing defender ----
+    print("\nEvaluating trained defender...")
+    baseline = evaluate_blue(None, args.topology, args.cve_path, n_episodes=500)
+    trained = evaluate_blue(model, args.topology, args.cve_path, n_episodes=500)
+    print(f"No-op defender: critical assets protected in {baseline*100:.1f}% of episodes")
+    print(f"Trained Blue:   critical assets protected in {trained*100:.1f}% of episodes")
+    print(f"Improvement: +{(trained - baseline)*100:.1f}pp")
+
+
+def evaluate_blue(model, topology_path: str, cve_path: str, n_episodes: int = 500, seed: int = 12345) -> float:
+    """Fraction of episodes in which no critical asset is compromised.
+
+    ``model=None`` evaluates a defender that always takes the no-op action.
+    """
+    from src.envs.defender_env import NOOP_ACTION
+
+    env = DefenderEnv(topology_path=topology_path, cve_path=cve_path, max_steps=50, seed=seed)
+    protected = 0
+    for ep in range(n_episodes):
+        obs, info = env.reset(seed=seed + ep)
+        done = False
+        terminated = False
+        while not done:
+            if model is None:
+                action = NOOP_ACTION
+            else:
+                action, _ = model.predict(obs, action_masks=info["action_mask"], deterministic=True)
+            obs, _, terminated, truncated, info = env.step(int(action))
+            done = terminated or truncated
+        if not terminated:
+            protected += 1
+    return protected / n_episodes
 
 
 if __name__ == "__main__":

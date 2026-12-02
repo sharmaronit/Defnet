@@ -1,59 +1,29 @@
-# DefendNet React Command Layer
+# Welcome to your Lovable project
 
-React + Vite frontend connected to a Python FastAPI backend that runs the same core analysis functions used by the Streamlit app.
+This project was built with [Lovable](https://lovable.dev).
 
-## Features
+## Build with Lovable
 
-- Network Map page with live topology and CVE tables.
-- Interactive network graph using vis-network, including edge width emphasis after simulation runs.
-- Attack Analysis page with real simulation and patch optimizer calls.
-- Chart cards for edge frequency, CVSS-vs-simulation rank divergence, and MARL trend lines.
-- Red vs Blue page with MARL results.
-- Report page with generated morning report preview.
-- Toast notifications and per-action progress bars for long-running operations.
+Open your project in the [Lovable editor](https://lovable.dev) and keep building.
 
-## Start Full Dev Stack (Recommended)
+- **Ship faster**: describe what you want to build and Lovable handles the code.
+- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
+- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
 
-From this `web` folder:
+## Development
 
-1. Ensure Python deps are installed once:
+Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
 
-   pip install -r backend/requirements.txt
-
-2. Install frontend deps:
-
-   npm install
-
-3. Start backend + frontend together:
-
-   npm run dev
-
-This starts:
-- FastAPI backend at http://127.0.0.1:8000
-- Vite frontend at http://localhost:5173
-
-If Python is not on your PATH, set the interpreter explicitly:
-
-```powershell
-$env:BACKEND_PYTHON="d:/Ronit Sharma/vs code/ML Models/.conda/python.exe"
+```sh
+git clone <this-repository-url>
+cd <repository-name>
+npm i
 npm run dev
 ```
 
-## Start Components Individually
+## Built with
 
-From this `web` folder:
-
-- Backend only:
-
-  npm run dev:backend
-
-- Frontend only:
-
-  npm run dev:frontend
-
-The Vite dev server proxies `/api` requests to `http://localhost:8000`.
-
-## Build
-
-npm run build
-npm run preview
+- TanStack Start
+- TypeScript
+- React
+- Tailwind CSS

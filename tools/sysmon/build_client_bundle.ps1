@@ -11,6 +11,7 @@ param(
     [string]$PresetTargetNode = 'node_05_app',
     [int]$PresetPollSeconds = 5,
     [int]$PresetBatchSize = 25,
+    [string]$PresetProtectedPorts = '22,80,443,445,3389,5432',
     [switch]$NoTimestamp,
     [switch]$Force
 )
@@ -80,6 +81,7 @@ $defaults = [ordered]@{
     target_node = if ([string]::IsNullOrWhiteSpace($PresetTargetNode)) { 'node_05_app' } else { $PresetTargetNode }
     poll_seconds = [Math]::Max(1, $PresetPollSeconds)
     batch_size = [Math]::Max(1, $PresetBatchSize)
+    protected_ports = $PresetProtectedPorts
     install_python_if_missing = $true
     install_sysmon = $true
     start_task = $true

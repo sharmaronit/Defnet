@@ -22,6 +22,8 @@ var/
 
 # Virtual environments
 .env
+.defendnet-secrets.cmd
+tools/endpoint_heartbeat/dist/
 .venv
 venv/
 ENV/
@@ -44,12 +46,26 @@ Thumbs.db
 node_modules/
 .vite/
 web/dist/
+web/.tanstack/
 
 # Binaries and generated bundles (setup scripts download/build these)
 tools/sysmon/bin/
 tools/sysmon/internet_publish/*.zip
 *.exe
 
-# Local runtime databases
+# Local runtime and databases (never commit data or secrets)
+.runtime-python310/
 *.db
+*.db-journal
 *.sqlite3
+
+# Separate project and presentation build outputs (kept locally, not source)
+internship-desk/
+internship-desk-deployment.tar.gz
+.codex-finalizer/
+final/
+ppt_build/
+ref_render/
+*.pptx
+defnet-slide-*.png
+DefNet_montage.webp

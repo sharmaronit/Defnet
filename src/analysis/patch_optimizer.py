@@ -38,62 +38,108 @@ from src.graph.cve_tagger import load_cve_database, tag_graph
 # Agent evaluation helper
 # ---------------------------------------------------------------------------
 
-def evaluate_agent_success_rate(
-    agent,           # MaskablePPO instance
+def run_attack_episodes(
     graph: NetworkGraph,
-    cve_db: list,
-    n_episodes: int = 100,
+    n_episodes: int,
     seed: int = 42,
-) -> float:
-    """Run n_episodes with the agent on graph. Return fraction that reached a critical asset."""
-    from src.envs.attacker_env import AttackerEnv
-    import tempfile, json as _json, os
+    agent=None,
+    transition_model=None,
+    max_steps: Optional[int] = None,
+) -> List[bool]:
+    """
+    Run ``n_episodes`` attacks on an already-tagged ``graph``.
 
-    # Write graph to temp topology file (AttackerEnv loads from JSON)
-    # We rebuild the graph state from the NetworkGraph object
-    # Build a fresh AttackerEnv every call with a patched temp topology
-    # Fastest approach: subclass AttackerEnv to accept graph directly
+    Returns one bool per episode (True = a critical asset was reached).
 
-    from src.envs.attacker_env import _build_obs, _build_action_mask
-    from src.simulator.rule_based import AttackSimulator, recommended_episode_limit
+    * The graph is deep-copied per episode but **never re-tagged**, so any
+      CVEs removed by the caller (a simulated patch) stay removed.
+    * Episode ``i`` always uses the same random seeds for a given ``seed``,
+      so evaluating a baseline and a patched graph with the same ``seed``
+      gives paired episodes (common random numbers): the difference between
+      them reflects the patch, not sampling noise.
+    * ``agent`` is a MaskablePPO Red policy, or None for the random
+      rule-based attacker. ``transition_model`` swaps the success model.
+    """
     import random
+    from src.simulator.rule_based import AttackSimulator, recommended_episode_limit, DEFAULT_MAX_ATTEMPTS
+
+    build_obs = build_mask = None
+    if agent is not None:
+        from src.envs.attacker_env import _build_obs as build_obs, _build_action_mask as build_mask
+        import torch
 
     node_order = sorted(graph.node_ids)
     n_real = len(node_order)
-    max_steps = recommended_episode_limit(graph)
-    rng = random.Random(seed)
+    max_steps = max_steps or recommended_episode_limit(graph)
+    master = random.Random(seed)
+    episode_seeds = [master.randint(0, 10**9) for _ in range(n_episodes)]
 
-    successes = 0
-    for ep in range(n_episodes):
+    outcomes: List[bool] = []
+    for ep_seed in episode_seeds:
         g = graph.deep_copy()
-        tag_graph(g, cve_db)
         sim = AttackSimulator(
             g,
             max_steps=max_steps,
-            max_attempts_per_target=1,
-            seed=rng.randint(0, 10**6),
+            max_attempts_per_target=DEFAULT_MAX_ATTEMPTS,
+            seed=ep_seed,
+            transition_model=transition_model,
         )
         sim.reset()
+        policy_rng = random.Random(ep_seed ^ 0x5F3759DF)
+        if agent is not None:
+            torch.manual_seed(ep_seed)
         compromised = set(sim.compromised)
-        done = False
-        step = 0
+        success = False
 
-        while not done and step < max_steps:
-            obs = _build_obs(g, node_order)
-            mask = _build_action_mask(g, node_order, compromised)
-            if not mask.any():
-                break
-            action, _ = agent.predict(obs, action_masks=mask, deterministic=False)
-            action_nid = node_order[int(action)] if int(action) < n_real else node_order[0]
+        for _ in range(max_steps):
+            if agent is not None:
+                mask = build_mask(g, node_order, compromised, sim.exhausted_targets)
+                if not mask.any():
+                    break
+                action, _ = agent.predict(build_obs(g, node_order), action_masks=mask, deterministic=False)
+                action_nid = node_order[int(action)] if int(action) < n_real else node_order[0]
+            else:
+                candidates = sim.attackable_targets
+                if not candidates:
+                    break
+                action_nid = policy_rng.choice(candidates)
             _, done = sim.step(action_nid)
             compromised = set(sim.compromised)
-
             if any(g.get_node(n).is_critical_asset for n in compromised):
-                successes += 1
-                done = True
-            step += 1
+                success = True
+                break
+            if done:
+                break
+        outcomes.append(success)
+    return outcomes
 
-    return successes / n_episodes
+
+def evaluate_agent_success_rate(
+    agent,
+    graph: NetworkGraph,
+    cve_db: list = None,
+    n_episodes: int = 100,
+    seed: int = 42,
+    transition_model=None,
+) -> float:
+    """Backwards-compatible wrapper: fraction of episodes reaching a critical asset.
+
+    ``cve_db`` is accepted for compatibility but no longer used: re-tagging
+    here used to silently undo the patch being evaluated.
+    """
+    outcomes = run_attack_episodes(graph, n_episodes, seed=seed, agent=agent, transition_model=transition_model)
+    return sum(outcomes) / max(1, len(outcomes))
+
+
+def _load_agent(agent_path: Optional[str]):
+    if not agent_path or not Path(agent_path).exists():
+        return None
+    try:
+        from sb3_contrib import MaskablePPO
+        return MaskablePPO.load(agent_path, device="cpu")
+    except Exception as exc:  # incompatible / corrupt checkpoint
+        print(f"[WARNING] Could not load Red agent {agent_path}: {exc}. Using random attacker.")
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -103,42 +149,55 @@ def evaluate_agent_success_rate(
 def compute_patch_impact(
     topology_path: str,
     cve_path: str,
-    agent_path: str,
+    agent_path: Optional[str] = None,
     n_baseline: int = 500,
     n_eval_per_patch: int = 100,
     seed: int = 42,
     verbose: bool = True,
+    transition_engine: str = "rule_based",
+    agent=None,
 ) -> List[Dict]:
     """
     Main patch optimizer.
+
+    For each (node, CVE) the CVE is removed and the same ``n_eval_per_patch``
+    paired episodes are replayed. ``simulation_impact`` is the paired drop in
+    attack success; ``impact_std_error`` is its standard error.
 
     Returns
     -------
     list of dict, sorted by simulation_impact descending:
         node_id, cve_id, cvss_score, cvss_rank,
         baseline_success_rate, patched_success_rate,
-        simulation_impact, simulation_rank
+        simulation_impact, impact_std_error, simulation_rank,
+        policy_engine, transition_engine
     """
-    try:
-        from sb3_contrib import MaskablePPO
-    except ImportError:
-        raise ImportError("sb3-contrib not installed.")
+    from src.simulator.transition_model import get_transition_model, normalize_engine
+
+    transition_engine = normalize_engine(transition_engine)
+    transition_model = get_transition_model(transition_engine)
 
     graph = load_topology(topology_path)
     cve_db = load_cve_database(cve_path)
     tag_graph(graph, cve_db)
 
-    # Load agent
-    agent = MaskablePPO.load(agent_path)
+    if agent is None:
+        agent = _load_agent(agent_path)
+    policy_engine = "trained_red_agent" if agent is not None else "random_attacker"
 
     if verbose:
-        print(f"Loaded agent from {agent_path}")
+        print(f"Policy: {policy_engine}   Transition engine: {transition_engine}")
         print(f"Computing baseline ({n_baseline} episodes)...")
 
-    baseline_rate = evaluate_agent_success_rate(agent, graph, cve_db, n_episodes=n_baseline, seed=seed)
+    n_pair = max(1, int(n_eval_per_patch))
+    headline_rate = evaluate_agent_success_rate(
+        agent, graph, n_episodes=n_baseline, seed=seed, transition_model=transition_model
+    )
+    paired_baseline = run_attack_episodes(graph, n_pair, seed=seed, agent=agent, transition_model=transition_model)
+    baseline_rate = sum(paired_baseline) / n_pair
 
     if verbose:
-        print(f"Baseline attack success rate: {baseline_rate*100:.1f}%")
+        print(f"Baseline attack success rate: {headline_rate*100:.1f}% ({n_baseline} episodes)")
         print("Computing per-patch impact...")
 
     results = []
@@ -159,13 +218,13 @@ def compute_patch_impact(
         pnode = patched_graph.get_node(node_id)
         pnode.vulnerabilities = [v for v in pnode.vulnerabilities if v.cve_id != cve.cve_id]
 
-        patched_rate = evaluate_agent_success_rate(
-            agent, patched_graph, cve_db,
-            n_episodes=n_eval_per_patch,
-            seed=seed + hash(node_id + cve.cve_id) % 10**6
+        patched = run_attack_episodes(
+            patched_graph, n_pair, seed=seed, agent=agent, transition_model=transition_model
         )
-
-        impact = baseline_rate - patched_rate
+        patched_rate = sum(patched) / n_pair
+        diffs = np.array(paired_baseline, dtype=float) - np.array(patched, dtype=float)
+        impact = float(diffs.mean())
+        impact_se = float(diffs.std(ddof=1) / np.sqrt(n_pair)) if n_pair > 1 else 0.0
 
         results.append({
             "node_id": node_id,
@@ -178,13 +237,18 @@ def compute_patch_impact(
             "baseline_success_rate": round(baseline_rate, 4),
             "patched_success_rate": round(patched_rate, 4),
             "simulation_impact": round(impact, 4),
+            "impact_std_error": round(impact_se, 4),
             "simulation_rank": None,    # filled below
             "cvss_rank": None,          # filled below
-            "description": cve.description[:120],
+            "description": (cve.description or "")[:120],
+            "headline_baseline_success_rate": round(headline_rate, 4),
+            "paired_episodes": n_pair,
+            "policy_engine": policy_engine,
+            "transition_engine": transition_engine,
         })
 
-    # ---- Assign simulation ranks ----
-    results.sort(key=lambda x: -x["simulation_impact"])
+    # ---- Assign simulation ranks (ties broken by CVSS, then id, for stability) ----
+    results.sort(key=lambda x: (-x["simulation_impact"], -x["cvss_score"], x["node_id"], x["cve_id"]))
     for i, r in enumerate(results):
         r["simulation_rank"] = i + 1
 
@@ -193,8 +257,8 @@ def compute_patch_impact(
     for i, r in enumerate(results_by_cvss):
         r["cvss_rank"] = i + 1
 
-    # ---- Re-sort by simulation impact ----
-    results.sort(key=lambda x: -x["simulation_impact"])
+    # ---- Re-sort by simulation rank ----
+    results.sort(key=lambda x: x["simulation_rank"])
 
     if verbose:
         print(f"\n{'='*70}")
@@ -228,6 +292,7 @@ if __name__ == "__main__":
     parser.add_argument("--output",     default="reports/patch_analysis.json")
     parser.add_argument("--baseline",   default=500, type=int)
     parser.add_argument("--eval",       default=100, type=int)
+    parser.add_argument("--engine",     default="rule_based", choices=["rule_based", "gnn"])
     args = parser.parse_args()
 
     results = compute_patch_impact(
@@ -237,5 +302,6 @@ if __name__ == "__main__":
         n_baseline=args.baseline,
         n_eval_per_patch=args.eval,
         verbose=True,
+        transition_engine=args.engine,
     )
     save_results(results, args.output)

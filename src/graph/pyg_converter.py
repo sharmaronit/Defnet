@@ -72,9 +72,20 @@ def _edge_type_onehot(connection_type: str) -> List[float]:
 # Public API
 # -------------------------------------------------------------------------
 
+FEATURE_SETS = ("v1", "v2")
+NODE_FEAT_DIM_V2 = 15      # v1 (11) + [net_cvss, adj_cvss, local_cvss, frac_compromised]
+EDGE_FEAT_DIM_V2 = 7       # v1 (5)  + [connection_multiplier, permission_multiplier]
+
+
+def _vector_cvss(node, vector: str) -> float:
+    scores = [float(v.cvss_score) for v in node.vulnerabilities if (v.attack_vector or "local").lower() == vector]
+    return max(scores) / 10.0 if scores else 0.0
+
+
 def to_pyg(
     graph: NetworkGraph,
     attacked_node_id: Optional[str] = None,
+    feature_set: str = "v1",
 ) -> "Data":
     """
     Convert a NetworkGraph to a PyG Data object.
@@ -84,23 +95,36 @@ def to_pyg(
     graph : NetworkGraph
         Tagged and (optionally) partially compromised graph.
     attacked_node_id : str or None
-        If provided, the 12th feature on that node is set to 1.0.
-        Used during GNN world-model forward pass.
+        If provided, an is_being_attacked flag is appended as the last
+        node feature (1.0 on the target node only).
+    feature_set : "v1" | "v2"
+        v1 — the original 11 node / 5 edge features.
+        v2 — adds per-attack-vector CVSS (network / adjacent / local), the
+             fraction of compromised nodes, and the exact connection and
+             permission multipliers on edges. Used by the edge-aware world
+             model, because attack vector and edge properties drive the
+             simulator's success probability.
 
     Returns
     -------
     torch_geometric.data.Data
-        x         : [N, 11] or [N, 12] float tensor
+        x         : [N, 11|12] (v1) or [N, 15|16] (v2) float tensor
         edge_index: [2, E] long tensor (COO format)
-        edge_attr : [E, 5] float tensor
+        edge_attr : [E, 5] (v1) or [E, 7] (v2) float tensor
         node_ids  : list[str] — ordered node id list (for decoding predictions)
     """
     if not HAS_PYG:
         raise ImportError("torch_geometric is not installed. Run: pip install torch-geometric")
+    if feature_set not in FEATURE_SETS:
+        raise ValueError(f"feature_set must be one of {FEATURE_SETS}")
+    v2 = feature_set == "v2"
 
     node_ids = graph.node_ids
     id_to_idx = {nid: i for i, nid in enumerate(node_ids)}
     degree_centrality = graph.degree_centrality()
+    frac_compromised = (
+        sum(1 for n in graph.nodes if n.is_compromised) / max(1, graph.num_nodes) if v2 else 0.0
+    )
 
     # ---- Node features ----------------------------------------
     node_feats = []
@@ -116,6 +140,12 @@ def to_pyg(
         feat.append(float(node.is_patched))                # [8]
         feat.append(float(node.is_isolated))               # [9]
         feat.append(degree_centrality.get(nid, 0.0))       # [10]
+
+        if v2:
+            feat.append(_vector_cvss(node, "network"))     # [11]
+            feat.append(_vector_cvss(node, "adjacent"))    # [12]
+            feat.append(_vector_cvss(node, "local"))       # [13]
+            feat.append(frac_compromised)                  # [14]
 
         if attacked_node_id is not None:
             feat.append(1.0 if nid == attacked_node_id else 0.0)  # [11]
@@ -141,6 +171,10 @@ def to_pyg(
         efeat = _edge_type_onehot(edge.connection_type)       # [0-2]
         efeat.append(float(edge.has_firewall))                  # [3]
         efeat.append(edge.permission_value)                     # [4]
+        if v2:
+            from src.simulator.rule_based import AttackSimulator
+            efeat.append(AttackSimulator._connection_multiplier(edge.connection_type))   # [5]
+            efeat.append(AttackSimulator._permission_multiplier(edge.permission_level))  # [6]
         edge_feat_list.append(efeat)
 
     if src_list:
@@ -148,7 +182,7 @@ def to_pyg(
         edge_attr = torch.tensor(edge_feat_list, dtype=torch.float)
     else:
         edge_index = torch.zeros((2, 0), dtype=torch.long)
-        edge_attr = torch.zeros((0, 5), dtype=torch.float)
+        edge_attr = torch.zeros((0, EDGE_FEAT_DIM_V2 if v2 else 5), dtype=torch.float)
 
     data = Data(x=x, edge_index=edge_index, edge_attr=edge_attr)
     data.node_ids = node_ids          # keep for decoding

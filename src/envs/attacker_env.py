@@ -12,6 +12,9 @@ Key design decisions:
     +10.0 for critical asset
     -0.1 per step
     -0.5 for invalid action
+    -2.0 when a failed attempt is detected (episode ends)
+- Episode ends on critical capture, detection, step limit, or when no
+  target can still be attacked.
 """
 
 from __future__ import annotations
@@ -67,19 +70,27 @@ def _build_action_mask(
     graph: NetworkGraph,
     node_order: list,
     compromised_set: set,
+    exhausted: Optional[set] = None,
 ) -> np.ndarray:
     """
     Boolean mask of shape (MAX_NODES,).
-    True  = valid action (reachable, not compromised, not isolated, not patched).
+    True  = valid action (reachable, not compromised, not isolated, not patched,
+            and attempt budget not exhausted).
     False = invalid.
+
+    ``exhausted`` is ``AttackSimulator.exhausted_targets``. Without it the
+    policy could keep choosing a target it can no longer attack, wasting every
+    remaining step (this made the deterministic Red agent worse than random).
     """
     reachable = set(graph.reachable_from(list(compromised_set)))
+    exhausted = exhausted or set()
     mask = np.zeros(MAX_NODES, dtype=bool)
     for i, nid in enumerate(node_order):
         node = graph.get_node(nid)
         if (
             nid in reachable
             and nid not in compromised_set
+            and nid not in exhausted
             and not node.is_isolated
             and not node.is_patched
         ):
@@ -114,13 +125,22 @@ class AttackerEnv(gym.Env):
         max_steps: int = 50,
         seed: Optional[int] = None,
         transition_model=None,
+        defender_policy=None,
     ):
+        """
+        defender_policy : optional frozen Blue policy (anything with
+            ``predict(obs, action_masks=..., deterministic=...)``). When set,
+            Blue responds after every Red move (opponent-conditioned training).
+            When None, there is no active defender.
+        """
         super().__init__()
         self.topology_path = topology_path
         self.cve_path = cve_path
         self.max_steps = max_steps
         self._seed = seed
         self._rng = random.Random(seed)
+        self.transition_model = transition_model
+        self.defender_policy = defender_policy
 
         # Load and tag graph
         self._base_graph = load_topology(topology_path)
@@ -161,14 +181,17 @@ class AttackerEnv(gym.Env):
         self._graph = self._base_graph.deep_copy()
         tag_graph(self._graph, self._cve_db)
 
-        self._sim = AttackSimulator(self._graph, max_steps=self.max_steps, seed=self._rng.randint(0, 10**6))
+        self._sim = AttackSimulator(
+            self._graph, max_steps=self.max_steps, seed=self._rng.randint(0, 10**6),
+            transition_model=self.transition_model,
+        )
         self._entry = self._sim.reset()
         self._compromised = set(self._sim.compromised)
         self._step_count = 0
 
         obs = _build_obs(self._graph, self._node_order)
         info = {
-            "action_mask": _build_action_mask(self._graph, self._node_order, self._compromised),
+            "action_mask": self.action_masks(),
             "entry_point": self._entry,
             "n_real_nodes": self._n_real,
         }
@@ -176,37 +199,51 @@ class AttackerEnv(gym.Env):
 
     def step(self, action: int) -> Tuple[np.ndarray, float, bool, bool, Dict]:
         self._step_count += 1
-        terminated = False
-        truncated = False
+        action = int(action)
 
         # Map action index → node_id (guard out-of-range)
         if action >= self._n_real:
             reward = -0.5
         else:
             action_node_id = self._node_order[action]
-            reward, done = self._sim.step(action_node_id)
+            reward, _ = self._sim.step(action_node_id)
             self._compromised = set(self._sim.compromised)
 
-            terminated = done and self._step_count < self.max_steps
-            # Check if critical asset captured
-            for ca in self._graph.critical_assets:
-                if ca in self._compromised:
-                    terminated = True
-                    break
-
-        truncated = self._step_count >= self.max_steps
+        critical_reached = any(ca in self._compromised for ca in self._graph.critical_assets)
+        detected = self._sim.detected
+        if self.defender_policy is not None and not (critical_reached or detected):
+            self._defender_turn()
+        mask = self.action_masks()
+        terminated = critical_reached or detected
+        # Truncate when out of time or when no useful attack remains (dead end).
+        truncated = (not terminated) and (self._step_count >= self.max_steps or not mask.any())
 
         obs = _build_obs(self._graph, self._node_order)
         info = {
-            "action_mask": _build_action_mask(self._graph, self._node_order, self._compromised),
+            "action_mask": mask,
             "compromised": list(self._compromised),
             "n_real_nodes": self._n_real,
+            "is_success": critical_reached,
+            "detected": detected,
         }
         return obs, float(reward), terminated, truncated, info
 
+    def set_defender_policy(self, policy) -> None:
+        """Swap the frozen Blue opponent (used between self-play rounds)."""
+        self.defender_policy = policy
+
+    def _defender_turn(self) -> None:
+        from src.envs.defender_env import defender_action_mask, apply_defender_action
+
+        obs = _build_obs(self._graph, self._node_order)
+        mask = defender_action_mask(self._graph, self._node_order)
+        action, _ = self.defender_policy.predict(obs, action_masks=mask, deterministic=False)
+        apply_defender_action(self._graph, self._node_order, int(action))
+
     def action_masks(self) -> np.ndarray:
         """Called by MaskablePPO to get the valid action mask."""
-        return _build_action_mask(self._graph, self._node_order, self._compromised)
+        exhausted = self._sim.exhausted_targets if self._sim is not None else set()
+        return _build_action_mask(self._graph, self._node_order, self._compromised, exhausted)
 
     def render(self) -> str:
         lines = ["=== AttackerEnv State ==="]
@@ -215,3 +252,31 @@ class AttackerEnv(gym.Env):
             status = "COMPROMISED" if node.is_compromised else "clean"
             lines.append(f"  {nid:25s} cvss={node.max_cvss:.1f}  {status}")
         return "\n".join(lines)
+
+
+def path_aware_action(env: "AttackerEnv") -> int:
+    """
+    Hand-written heuristic attacker (baseline for the trained Red agent).
+
+    Scores each valid target by P(success) / (1 + hops to nearest critical
+    asset), with a large bonus for attacking a critical asset directly.
+    """
+    import networkx as nx
+
+    mask = env.action_masks()
+    idx = np.flatnonzero(mask)
+    g = env._graph
+    if not hasattr(env, "_crit_dist"):
+        dist = {}
+        for ca in g.critical_assets:
+            for nid, d in nx.single_target_shortest_path_length(g.G, ca):
+                dist[nid] = min(d, dist.get(nid, 10**6))
+        env._crit_dist = dist
+
+    def score(i: int) -> float:
+        nid = env._node_order[i]
+        p = env._sim.success_probability(nid, env._sim._attempts_by_target.get(nid, 0))
+        d = env._crit_dist.get(nid, 99)
+        return p * (10.0 if d == 0 else 1.0) / (1 + d)
+
+    return int(max(idx, key=score))
