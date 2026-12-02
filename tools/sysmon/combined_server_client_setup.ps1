@@ -43,16 +43,9 @@ function Normalize-ServerBaseUrl {
     return $value.TrimEnd('/')
 }
 
-. (Join-Path $PSScriptRoot '..\load_secrets.ps1')
-$projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-if ([string]::IsNullOrWhiteSpace($BackendPython)) {
-    $BackendPython = Join-Path $projectRoot '.runtime-python310\python.exe'
-}
-if ([string]::IsNullOrWhiteSpace($BackendWorkingDir)) {
-    $BackendWorkingDir = Join-Path $projectRoot 'web'
-}
-
 if ($Role -eq 'client') {
+    # This script also ships inside the client bundle, where the project tree
+    # (and tools\load_secrets.ps1) does not exist: keep the client path first.
     $oneClickPath = Join-Path $PSScriptRoot 'one_click_setup.ps1'
     if (-not (Test-Path $oneClickPath)) {
         throw "one_click_setup.ps1 not found at $oneClickPath"
@@ -61,6 +54,16 @@ if ($Role -eq 'client') {
     Write-Stage 'Running one-click client installer...'
     & $oneClickPath
     exit $LASTEXITCODE
+}
+
+# Server role only: runs from the project checkout.
+. (Join-Path $PSScriptRoot '..\load_secrets.ps1')
+$projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+if ([string]::IsNullOrWhiteSpace($BackendPython)) {
+    $BackendPython = Join-Path $projectRoot '.runtime-python310\python.exe'
+}
+if ([string]::IsNullOrWhiteSpace($BackendWorkingDir)) {
+    $BackendWorkingDir = Join-Path $projectRoot 'web'
 }
 
 $serverBase = Normalize-ServerBaseUrl -Url $PublicServerBaseUrl

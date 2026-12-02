@@ -369,11 +369,11 @@ curl -X POST http://192.168.137.1:8010/api/telemetry/ingest \
 | **0:00** | Show the Executive Overview with healthy endpoints | *"This is DefendNet monitoring our live network. 3 machines, all healthy."* |
 | **0:30** | Point to telemetry panel showing events from Laptops B & C | *"Each machine runs a lightweight telemetry agent — it sends real OS-level network and process data to DefendNet."* |
 | **1:00** | Switch to VM on Laptop C, run the nmap scan | *"Now I'm simulating a compromised machine. This VM is running a port scan — the kind of thing real malware does for reconnaissance."* |
-| **1:30** | Back on Laptop A, open **Live Endpoint Telemetry** | *"The agent's events arrive within seconds. DefendNet flags the machine, and an analyst can quarantine it from here. That action is authenticated and audited."* |
+| **1:30** | Back on Laptop A, open **Live Endpoint Telemetry** | *"The agent's events arrive within seconds. DefendNet flags the machine, and an analyst can quarantine it from here. That action is authenticated and audited."* (Quarantine only the laptop running the **Sysmon forwarder**. Heartbeat-only and Mac agents have no quarantine button, and the API answers 409.) |
 | **1:45** | Open **Attack Simulation Replay** and run a simulation | *"Separately, we ask: if an attacker got a foothold, where could they go? DefendNet runs thousands of offline attack episodes on a digital twin of this network. Nothing touches the real machines."* |
 | **2:15** | Results appear: success rate, replayed path, evidence panel | *"Here is the simulated success rate and the most common route to the crown-jewel asset. The evidence panel records the model, engine and seed, so anyone can reproduce this run."* (Read the numbers from the screen.) |
 | **2:30** | Open **Patch Optimization & ROI** | *"Here is the actionable output: the patch that blocks the most simulated attacks, next to its CVSS rank. The highest-CVSS vulnerability is often not the one that matters on this network."* |
-| **2:50** | Show the benchmark (`reports/benchmark_patch_ranking.md`) | *"We tested this on three networks and several seeds, on held-out attacks. Patching by simulation rank cuts attack success far more than patching by CVSS."* (Quote the k=3 row from the report.) |
+| **2:50** | Show the benchmark (`reports/benchmark_patch_ranking.md`) | *"We tested this on three networks, three seeds and held-out simulated attacks. If the crown-jewel server itself can be patched, a careful admin who patches critical assets first does as well as we do. The difference shows when it can't be patched: with three patches we cut simulated attack success by about 7 points on the 20-node network, where CVSS order cuts 3, and by 8.7 versus 3.2 on the 30-node network."* (Quote Scenario B, k=3. The 20-node figure is 7.2 ± 2.1 across seeds. The ground truth is our own simulator, so do not claim real-world validation.) |
 
 ---
 
@@ -438,3 +438,6 @@ cd C:\ProgramData\DefendNet\SysmonForwarder
 - [ ] Ran full demo flow end-to-end at least once in rehearsal
 - [ ] `.runtime-python310\python.exe -m unittest discover -s tests -t .` passes on the demo laptop
 - [ ] `/api/status` lists `gnn` under `transition_engines.available` (otherwise demo the rule-based engine only)
+- [ ] The laptop you will quarantine runs the **Sysmon forwarder**, installed from a client bundle built **after** the last key rotation; quarantine and restore both tested once
+- [ ] Endpoint bundles rebuilt **on the demo hotspot** (`tools\endpoint_heartbeat\rebuild_direct_connect_bundles.ps1`), so they contain the hotspot IP and the current key
+- [ ] Backend restarted after any key rotation (it reads the response keys at startup)
