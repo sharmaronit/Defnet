@@ -55,7 +55,7 @@ function Overview() {
   if (mode === "reality") {
     const data = live.data;
     if (live.isLoading) return <Shell><div className="p-8">Loading verified live posture...</div></Shell>;
-    if (live.error) return <Shell><Panel title="Reality service unavailable"><div className="p-5 text-sm text-destructive">{live.error.message}. Restart the DefendNet backend on port 8011, then refresh the browser once.</div></Panel></Shell>;
+    if (live.error) return <Shell><Panel title="Reality service unavailable"><div className="p-5 text-sm text-destructive">{live.error.message}. Restart the DefendNet backend on port 8010, then refresh the browser once.</div></Panel></Shell>;
     const ready = data?.readiness ?? {};
     return <Shell><div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="eyebrow">Reality mode · verified customer evidence</p><h2 className="mt-1 text-2xl font-semibold">Security operations overview</h2><p className="mt-1 text-sm text-muted-foreground">Live posture from enrolled endpoints and received telemetry.</p></div><Link to="/telemetry" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Open incident queue</Link></div>

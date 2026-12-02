@@ -29,7 +29,7 @@ Use this on a different Windows laptop to connect it to your DefendNet server.
 
 ### If You See `DNS_PROBE_FINISHED_NXDOMAIN`
 - `YOUR-SERVER-DOMAIN` is a placeholder, not a real host.
-- For same-WiFi/LAN setup, use local IP (example: `http://172.16.13.14:8000`).
+- For same-WiFi/LAN setup, use local IP (example: `http://172.16.13.14:8010`).
 - If you want internet access, set up a real domain or install cloudflared first.
 
 ### If You See `cloudflared is not recognized`
@@ -69,7 +69,7 @@ cd D:\dehradun\tools\sysmon
 ```
 
 This script:
-- Starts backend on `0.0.0.0:8000`.
+- Starts backend on `0.0.0.0:8010`.
 - Builds a prefilled bundle with local LAN URL.
 - Optionally shares latest bundle at `\\<LaptopAName>\DefendNetBundle\DefendNetSysmonClientBundle-latest.zip`.
 - Copies target setup script to `\\<LaptopAName>\DefendNetBundle\download_and_setup_other_laptop.ps1`.
@@ -93,7 +93,7 @@ cd D:\dehradun\tools\sysmon
 
 What this does on Laptop A:
 - Exports `DEFENDNET_TELEMETRY_INGEST_API_KEY` in current shell.
-- Starts backend on `0.0.0.0:8000` when `-StartBackend` is passed.
+- Starts backend on `0.0.0.0:8010` when `-StartBackend` is passed.
 - Builds a prefilled zip bundle in `tools/sysmon/dist`.
 
 ### Laptop B/C/D... (Each Target Laptop)

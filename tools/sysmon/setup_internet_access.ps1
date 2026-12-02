@@ -10,7 +10,7 @@ param(
 
     [string]$BackendPython = '',
     [string]$BackendWorkingDir = '',
-    [int]$BackendPort = 8000,
+    [int]$BackendPort = 8010,
 
     [int]$BundlePort = 8081,
     [string]$PublishDir = '',
@@ -29,11 +29,7 @@ function Write-Stage {
     Write-Host "[DefendNet Internet Setup] $Message"
 }
 
-function New-ApiKeyValue {
-    $bytes = New-Object byte[] 32
-    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-    return [Convert]::ToBase64String($bytes)
-}
+. (Join-Path $PSScriptRoot '..\load_secrets.ps1')
 
 function Resolve-PythonExecutable {
     param([string]$Preferred)
@@ -297,10 +293,8 @@ foreach ($required in @($buildBundleScript, $downloadSetupScript, $internetBoots
 $pythonExe = Resolve-PythonExecutable -Preferred $BackendPython
 $cloudflaredExe = Resolve-CloudflaredExecutable -AllowInstall:$InstallCloudflaredIfMissing
 
-if ([string]::IsNullOrWhiteSpace($ApiKey)) {
-    $ApiKey = New-ApiKeyValue
-}
-$env:DEFENDNET_TELEMETRY_INGEST_API_KEY = $ApiKey
+$secretValues = Import-DefendNetSecrets -ProjectRoot (Resolve-Path (Join-Path $scriptRoot '..\..')).Path
+$ApiKey = Resolve-DefendNetIngestKey -Secrets $secretValues -Requested $ApiKey
 
 New-Item -Path $PublishDir -ItemType Directory -Force | Out-Null
 $logDir = Join-Path $PublishDir 'logs'
@@ -442,7 +436,7 @@ $state = [ordered]@{
     backend_public_url = $backendPublicUrl
     bundle_public_url = $bundlePublicUrl
     ingest_url = $ingestUrl
-    api_key = $ApiKey
+    api_key_source = '.defendnet-secrets.cmd (DEFENDNET_TELEMETRY_INGEST_API_KEY)'
     backend_pid = $backendProc.Id
     backend_tunnel_pid = $backendTunnelProc.Id
     bundle_server_pid = $bundleServerProc.Id
@@ -471,7 +465,7 @@ DefendNet Internet Access Ready
 Backend URL (public): $backendPublicUrl
 Backend docs: $backendPublicUrl/docs
 Ingest URL: $ingestUrl
-API Key: $ApiKey
+API key: already embedded in the published client bundle (source: .defendnet-secrets.cmd)
 Bundle host URL: $bundlePublicUrl
 
 Run on each target laptop (Administrator PowerShell):
@@ -506,7 +500,7 @@ Write-Host '========================================='
 Write-Host "Backend URL   : $backendPublicUrl"
 Write-Host "Backend Docs  : $backendPublicUrl/docs"
 Write-Host "Ingest URL    : $ingestUrl"
-Write-Host "API Key       : $ApiKey"
+Write-Host "API Key       : embedded in the client bundle (not shown)"
 Write-Host "Bundle Host   : $bundlePublicUrl"
 Write-Host ''
 Write-Host 'Run on each target laptop (Admin PowerShell):'

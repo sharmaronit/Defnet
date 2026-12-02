@@ -1571,8 +1571,18 @@ def request_endpoint_command(
         DEMO_COMMANDS[command_id] = command
         return {"command": command, "mode": "demo"}
     authorized_role = _verify_response_auth(request)
-    if not get_endpoint(endpoint_id):
+    endpoint = get_endpoint(endpoint_id)
+    if not endpoint:
         raise HTTPException(status_code=404, detail="Endpoint not found")
+    # Heartbeat-only agents (macOS, Windows heartbeat/Defender polling) report
+    # response_capable=false and never poll for commands. Queuing a command for
+    # them would leave it pending forever and block every later command.
+    if (endpoint.get("metadata") or {}).get("response_capable") is False:
+        raise HTTPException(
+            status_code=409,
+            detail="This endpoint's agent is heartbeat-only and cannot apply response commands. "
+                   "Use the Sysmon forwarder agent for containment.",
+        )
     if any(port < 1 or port > 65535 for port in payload.protected_ports):
         raise HTTPException(status_code=422, detail="Protected ports must be between 1 and 65535")
     active = [

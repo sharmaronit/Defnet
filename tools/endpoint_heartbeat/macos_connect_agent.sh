@@ -4,8 +4,15 @@
 
 set -u
 
-DEFAULT_API_URL="http://10.159.162.209:8011"
-API_URL="${DEFENDNET_API_URL:-$DEFAULT_API_URL}"
+API_URL="${DEFENDNET_API_URL:-}"
+if [[ -z "$API_URL" ]]; then
+  read -r "API_URL?DefendNet server URL (for example http://192.168.137.1:8010): "
+fi
+API_URL="${API_URL//$'\r'/}"
+if [[ "$API_URL" != http://* && "$API_URL" != https://* ]]; then
+  print -u2 "ERROR: The server URL must start with http:// or https://"
+  exit 1
+fi
 # Always prompt for the key. This intentionally ignores a previously exported
 # DEFENDNET_INGEST_API_KEY so an old value cannot silently cause HTTP 401.
 API_KEY=""
@@ -38,7 +45,7 @@ MACOS_VERSION="$(/usr/bin/sw_vers -productVersion 2>/dev/null || print unknown)"
 print "Checking DefendNet at $API_URL ..."
 if ! /usr/bin/curl --fail --silent --show-error --connect-timeout 5 --max-time 10 \
   "$API_URL/api/health" >/dev/null; then
-  print -u2 "ERROR: The Mac cannot reach $API_URL. Check Wi-Fi, server IP, port 8011, and firewall."
+  print -u2 "ERROR: The Mac cannot reach $API_URL. Check Wi-Fi, server IP, port 8010, and firewall."
   exit 2
 fi
 

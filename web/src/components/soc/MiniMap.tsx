@@ -2,20 +2,20 @@ import { useMemo, useState, type PointerEvent as ReactPointerEvent } from "react
 
 export type MapNode = {
   node_id: string;
-  node_type?: string;
-  software?: string;
-  version?: string;
-  num_vulns?: number;
-  max_cvss?: number;
-  severity?: string;
-  is_critical_asset?: boolean;
-  is_entry_point?: boolean;
-  hostname?: string;
-  ip_address?: string | null;
-  endpoint_status?: "active" | "offline" | "quarantined";
-  security_state?: "healthy" | "warning" | "compromised" | "critical" | "quarantined" | "affected";
-  x?: number;
-  y?: number;
+  node_type?: string | undefined;
+  software?: string | undefined;
+  version?: string | undefined;
+  num_vulns?: number | undefined;
+  max_cvss?: number | undefined;
+  severity?: string | undefined;
+  is_critical_asset?: boolean | undefined;
+  is_entry_point?: boolean | undefined;
+  hostname?: string | undefined;
+  ip_address?: string | null | undefined;
+  endpoint_status?: "active" | "offline" | "quarantined" | undefined;
+  security_state?: "healthy" | "warning" | "compromised" | "critical" | "quarantined" | "affected" | undefined;
+  x?: number | undefined;
+  y?: number | undefined;
 };
 
 export type MapEdge = {
@@ -39,8 +39,8 @@ export function MiniMap({
   nodes?: MapNode[];
   edges?: MapEdge[];
   compromised?: string[];
-  active?: string;
-  onSelect?: (id: string) => void;
+  active?: string | undefined;
+  onSelect?: ((id: string) => void) | undefined;
   height?: number;
   pathStepIds?: string[];
   layout?: "auto" | "circular";

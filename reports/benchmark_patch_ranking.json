@@ -1,0 +1,8033 @@
+{
+  "rows": [
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "cvss",
+      "k": 1,
+      "baseline_success": 0.294,
+      "patched_success": 0.2605,
+      "reduction_pp": 3.35,
+      "relative_reduction": 0.1139,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "cvss",
+      "k": 3,
+      "baseline_success": 0.294,
+      "patched_success": 0.179,
+      "reduction_pp": 11.5,
+      "relative_reduction": 0.3912,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "cvss",
+      "k": 5,
+      "baseline_success": 0.294,
+      "patched_success": 0.179,
+      "reduction_pp": 11.5,
+      "relative_reduction": 0.3912,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ],
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "cvss_critical_first",
+      "k": 1,
+      "baseline_success": 0.294,
+      "patched_success": 0.0,
+      "reduction_pp": 29.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "cvss_critical_first",
+      "k": 3,
+      "baseline_success": 0.294,
+      "patched_success": 0.0,
+      "reduction_pp": 29.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "cvss_critical_first",
+      "k": 5,
+      "baseline_success": 0.294,
+      "patched_success": 0.0,
+      "reduction_pp": 29.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "random",
+      "k": 1,
+      "baseline_success": 0.294,
+      "patched_success": 0.294,
+      "reduction_pp": 0.0,
+      "relative_reduction": 0.0,
+      "patches": [
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "random",
+      "k": 3,
+      "baseline_success": 0.294,
+      "patched_success": 0.294,
+      "reduction_pp": 0.0,
+      "relative_reduction": 0.0,
+      "patches": [
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ],
+        [
+          "sales_laptop",
+          "CVE-2024-1031"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "random",
+      "k": 5,
+      "baseline_success": 0.294,
+      "patched_success": 0.2495,
+      "reduction_pp": 4.45,
+      "relative_reduction": 0.1514,
+      "patches": [
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ],
+        [
+          "sales_laptop",
+          "CVE-2024-1031"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ],
+        [
+          "sales_laptop",
+          "CVE-2024-1060"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "rule_based",
+      "k": 1,
+      "baseline_success": 0.294,
+      "patched_success": 0.0,
+      "reduction_pp": 29.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": 2.4
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "rule_based",
+      "k": 3,
+      "baseline_success": 0.294,
+      "patched_success": 0.0,
+      "reduction_pp": 29.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": 2.4
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "rule_based",
+      "k": 5,
+      "baseline_success": 0.294,
+      "patched_success": 0.0,
+      "reduction_pp": 29.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 2.4
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "gnn",
+      "k": 1,
+      "baseline_success": 0.294,
+      "patched_success": 0.0,
+      "reduction_pp": 29.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": 16.5
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "gnn",
+      "k": 3,
+      "baseline_success": 0.294,
+      "patched_success": 0.0,
+      "reduction_pp": 29.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": 16.5
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "gnn",
+      "k": 5,
+      "baseline_success": 0.294,
+      "patched_success": 0.0,
+      "reduction_pp": 29.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "file_server",
+          "CVE-2024-1008"
+        ]
+      ],
+      "ranking_seconds": 16.5
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "cvss",
+      "k": 1,
+      "baseline_success": 0.294,
+      "patched_success": 0.2605,
+      "reduction_pp": 3.35,
+      "relative_reduction": 0.1139,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "cvss",
+      "k": 3,
+      "baseline_success": 0.294,
+      "patched_success": 0.179,
+      "reduction_pp": 11.5,
+      "relative_reduction": 0.3912,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "cvss",
+      "k": 5,
+      "baseline_success": 0.294,
+      "patched_success": 0.179,
+      "reduction_pp": 11.5,
+      "relative_reduction": 0.3912,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ],
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "cvss_critical_first",
+      "k": 1,
+      "baseline_success": 0.294,
+      "patched_success": 0.2605,
+      "reduction_pp": 3.35,
+      "relative_reduction": 0.1139,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "cvss_critical_first",
+      "k": 3,
+      "baseline_success": 0.294,
+      "patched_success": 0.179,
+      "reduction_pp": 11.5,
+      "relative_reduction": 0.3912,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "cvss_critical_first",
+      "k": 5,
+      "baseline_success": 0.294,
+      "patched_success": 0.179,
+      "reduction_pp": 11.5,
+      "relative_reduction": 0.3912,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ],
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "random",
+      "k": 1,
+      "baseline_success": 0.294,
+      "patched_success": 0.294,
+      "reduction_pp": 0.0,
+      "relative_reduction": 0.0,
+      "patches": [
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "random",
+      "k": 3,
+      "baseline_success": 0.294,
+      "patched_success": 0.294,
+      "reduction_pp": 0.0,
+      "relative_reduction": 0.0,
+      "patches": [
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ],
+        [
+          "sales_laptop",
+          "CVE-2024-1031"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "random",
+      "k": 5,
+      "baseline_success": 0.294,
+      "patched_success": 0.2495,
+      "reduction_pp": 4.45,
+      "relative_reduction": 0.1514,
+      "patches": [
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ],
+        [
+          "sales_laptop",
+          "CVE-2024-1031"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ],
+        [
+          "sales_laptop",
+          "CVE-2024-1060"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "rule_based",
+      "k": 1,
+      "baseline_success": 0.294,
+      "patched_success": 0.24,
+      "reduction_pp": 5.4,
+      "relative_reduction": 0.1837,
+      "patches": [
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": 2.4
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "rule_based",
+      "k": 3,
+      "baseline_success": 0.294,
+      "patched_success": 0.179,
+      "reduction_pp": 11.5,
+      "relative_reduction": 0.3912,
+      "patches": [
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": 2.4
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "rule_based",
+      "k": 5,
+      "baseline_success": 0.294,
+      "patched_success": 0.179,
+      "reduction_pp": 11.5,
+      "relative_reduction": 0.3912,
+      "patches": [
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ],
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": 2.4
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "gnn",
+      "k": 1,
+      "baseline_success": 0.294,
+      "patched_success": 0.24,
+      "reduction_pp": 5.4,
+      "relative_reduction": 0.1837,
+      "patches": [
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": 16.5
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "gnn",
+      "k": 3,
+      "baseline_success": 0.294,
+      "patched_success": 0.179,
+      "reduction_pp": 11.5,
+      "relative_reduction": 0.3912,
+      "patches": [
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": 16.5
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 11,
+      "method": "gnn",
+      "k": 5,
+      "baseline_success": 0.294,
+      "patched_success": 0.179,
+      "reduction_pp": 11.5,
+      "relative_reduction": 0.3912,
+      "patches": [
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "file_server",
+          "CVE-2024-1008"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 16.5
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "cvss",
+      "k": 1,
+      "baseline_success": 0.2915,
+      "patched_success": 0.255,
+      "reduction_pp": 3.65,
+      "relative_reduction": 0.1252,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "cvss",
+      "k": 3,
+      "baseline_success": 0.2915,
+      "patched_success": 0.176,
+      "reduction_pp": 11.55,
+      "relative_reduction": 0.3962,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "cvss",
+      "k": 5,
+      "baseline_success": 0.2915,
+      "patched_success": 0.176,
+      "reduction_pp": 11.55,
+      "relative_reduction": 0.3962,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ],
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "cvss_critical_first",
+      "k": 1,
+      "baseline_success": 0.2915,
+      "patched_success": 0.0,
+      "reduction_pp": 29.15,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "cvss_critical_first",
+      "k": 3,
+      "baseline_success": 0.2915,
+      "patched_success": 0.0,
+      "reduction_pp": 29.15,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "cvss_critical_first",
+      "k": 5,
+      "baseline_success": 0.2915,
+      "patched_success": 0.0,
+      "reduction_pp": 29.15,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "random",
+      "k": 1,
+      "baseline_success": 0.2915,
+      "patched_success": 0.255,
+      "reduction_pp": 3.65,
+      "relative_reduction": 0.1252,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "random",
+      "k": 3,
+      "baseline_success": 0.2915,
+      "patched_success": 0.255,
+      "reduction_pp": 3.65,
+      "relative_reduction": 0.1252,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "sales_laptop",
+          "CVE-2024-1060"
+        ],
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "random",
+      "k": 5,
+      "baseline_success": 0.2915,
+      "patched_success": 0.1935,
+      "reduction_pp": 9.8,
+      "relative_reduction": 0.3362,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "sales_laptop",
+          "CVE-2024-1060"
+        ],
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "backup_server",
+          "CVE-2024-1016"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "rule_based",
+      "k": 1,
+      "baseline_success": 0.2915,
+      "patched_success": 0.0,
+      "reduction_pp": 29.15,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": 2.6
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "rule_based",
+      "k": 3,
+      "baseline_success": 0.2915,
+      "patched_success": 0.0,
+      "reduction_pp": 29.15,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": 2.6
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "rule_based",
+      "k": 5,
+      "baseline_success": 0.2915,
+      "patched_success": 0.0,
+      "reduction_pp": 29.15,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 2.6
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "gnn",
+      "k": 1,
+      "baseline_success": 0.2915,
+      "patched_success": 0.0,
+      "reduction_pp": 29.15,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": 3.9
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "gnn",
+      "k": 3,
+      "baseline_success": 0.2915,
+      "patched_success": 0.0,
+      "reduction_pp": 29.15,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": 3.9
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "gnn",
+      "k": 5,
+      "baseline_success": 0.2915,
+      "patched_success": 0.0,
+      "reduction_pp": 29.15,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": 3.9
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "cvss",
+      "k": 1,
+      "baseline_success": 0.2915,
+      "patched_success": 0.255,
+      "reduction_pp": 3.65,
+      "relative_reduction": 0.1252,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "cvss",
+      "k": 3,
+      "baseline_success": 0.2915,
+      "patched_success": 0.176,
+      "reduction_pp": 11.55,
+      "relative_reduction": 0.3962,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "cvss",
+      "k": 5,
+      "baseline_success": 0.2915,
+      "patched_success": 0.176,
+      "reduction_pp": 11.55,
+      "relative_reduction": 0.3962,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ],
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "cvss_critical_first",
+      "k": 1,
+      "baseline_success": 0.2915,
+      "patched_success": 0.255,
+      "reduction_pp": 3.65,
+      "relative_reduction": 0.1252,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "cvss_critical_first",
+      "k": 3,
+      "baseline_success": 0.2915,
+      "patched_success": 0.176,
+      "reduction_pp": 11.55,
+      "relative_reduction": 0.3962,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "cvss_critical_first",
+      "k": 5,
+      "baseline_success": 0.2915,
+      "patched_success": 0.176,
+      "reduction_pp": 11.55,
+      "relative_reduction": 0.3962,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ],
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "random",
+      "k": 1,
+      "baseline_success": 0.2915,
+      "patched_success": 0.255,
+      "reduction_pp": 3.65,
+      "relative_reduction": 0.1252,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "random",
+      "k": 3,
+      "baseline_success": 0.2915,
+      "patched_success": 0.255,
+      "reduction_pp": 3.65,
+      "relative_reduction": 0.1252,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "sales_laptop",
+          "CVE-2024-1060"
+        ],
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "random",
+      "k": 5,
+      "baseline_success": 0.2915,
+      "patched_success": 0.1935,
+      "reduction_pp": 9.8,
+      "relative_reduction": 0.3362,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "sales_laptop",
+          "CVE-2024-1060"
+        ],
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "backup_server",
+          "CVE-2024-1016"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "rule_based",
+      "k": 1,
+      "baseline_success": 0.2915,
+      "patched_success": 0.243,
+      "reduction_pp": 4.85,
+      "relative_reduction": 0.1664,
+      "patches": [
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": 2.6
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "rule_based",
+      "k": 3,
+      "baseline_success": 0.2915,
+      "patched_success": 0.176,
+      "reduction_pp": 11.55,
+      "relative_reduction": 0.3962,
+      "patches": [
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": 2.6
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "rule_based",
+      "k": 5,
+      "baseline_success": 0.2915,
+      "patched_success": 0.176,
+      "reduction_pp": 11.55,
+      "relative_reduction": 0.3962,
+      "patches": [
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ],
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": 2.6
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "gnn",
+      "k": 1,
+      "baseline_success": 0.2915,
+      "patched_success": 0.243,
+      "reduction_pp": 4.85,
+      "relative_reduction": 0.1664,
+      "patches": [
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": 3.9
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "gnn",
+      "k": 3,
+      "baseline_success": 0.2915,
+      "patched_success": 0.176,
+      "reduction_pp": 11.55,
+      "relative_reduction": 0.3962,
+      "patches": [
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": 3.9
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 42,
+      "method": "gnn",
+      "k": 5,
+      "baseline_success": 0.2915,
+      "patched_success": 0.176,
+      "reduction_pp": 11.55,
+      "relative_reduction": 0.3962,
+      "patches": [
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ],
+        [
+          "sales_laptop",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": 3.9
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "cvss",
+      "k": 1,
+      "baseline_success": 0.269,
+      "patched_success": 0.235,
+      "reduction_pp": 3.4,
+      "relative_reduction": 0.1264,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "cvss",
+      "k": 3,
+      "baseline_success": 0.269,
+      "patched_success": 0.161,
+      "reduction_pp": 10.8,
+      "relative_reduction": 0.4015,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "cvss",
+      "k": 5,
+      "baseline_success": 0.269,
+      "patched_success": 0.161,
+      "reduction_pp": 10.8,
+      "relative_reduction": 0.4015,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ],
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "cvss_critical_first",
+      "k": 1,
+      "baseline_success": 0.269,
+      "patched_success": 0.0,
+      "reduction_pp": 26.9,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "cvss_critical_first",
+      "k": 3,
+      "baseline_success": 0.269,
+      "patched_success": 0.0,
+      "reduction_pp": 26.9,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "cvss_critical_first",
+      "k": 5,
+      "baseline_success": 0.269,
+      "patched_success": 0.0,
+      "reduction_pp": 26.9,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "random",
+      "k": 1,
+      "baseline_success": 0.269,
+      "patched_success": 0.269,
+      "reduction_pp": 0.0,
+      "relative_reduction": 0.0,
+      "patches": [
+        [
+          "sales_laptop",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "random",
+      "k": 3,
+      "baseline_success": 0.269,
+      "patched_success": 0.0,
+      "reduction_pp": 26.9,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "sales_laptop",
+          "CVE-2024-1060"
+        ],
+        [
+          "sales_laptop",
+          "CVE-2024-1031"
+        ],
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "random",
+      "k": 5,
+      "baseline_success": 0.269,
+      "patched_success": 0.0,
+      "reduction_pp": 26.9,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "sales_laptop",
+          "CVE-2024-1060"
+        ],
+        [
+          "sales_laptop",
+          "CVE-2024-1031"
+        ],
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "dev_laptop",
+          "CVE-2024-1029"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "rule_based",
+      "k": 1,
+      "baseline_success": 0.269,
+      "patched_success": 0.0,
+      "reduction_pp": 26.9,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": 2.9
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "rule_based",
+      "k": 3,
+      "baseline_success": 0.269,
+      "patched_success": 0.0,
+      "reduction_pp": 26.9,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": 2.9
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "rule_based",
+      "k": 5,
+      "baseline_success": 0.269,
+      "patched_success": 0.0,
+      "reduction_pp": 26.9,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "file_server",
+          "CVE-2024-1008"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": 2.9
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "gnn",
+      "k": 1,
+      "baseline_success": 0.269,
+      "patched_success": 0.0,
+      "reduction_pp": 26.9,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": 4.2
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "gnn",
+      "k": 3,
+      "baseline_success": 0.269,
+      "patched_success": 0.0,
+      "reduction_pp": 26.9,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": 4.2
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "gnn",
+      "k": 5,
+      "baseline_success": 0.269,
+      "patched_success": 0.0,
+      "reduction_pp": 26.9,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "file_server",
+          "CVE-2024-1008"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": 4.2
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "cvss",
+      "k": 1,
+      "baseline_success": 0.269,
+      "patched_success": 0.235,
+      "reduction_pp": 3.4,
+      "relative_reduction": 0.1264,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "cvss",
+      "k": 3,
+      "baseline_success": 0.269,
+      "patched_success": 0.161,
+      "reduction_pp": 10.8,
+      "relative_reduction": 0.4015,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "cvss",
+      "k": 5,
+      "baseline_success": 0.269,
+      "patched_success": 0.161,
+      "reduction_pp": 10.8,
+      "relative_reduction": 0.4015,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ],
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "cvss_critical_first",
+      "k": 1,
+      "baseline_success": 0.269,
+      "patched_success": 0.235,
+      "reduction_pp": 3.4,
+      "relative_reduction": 0.1264,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "cvss_critical_first",
+      "k": 3,
+      "baseline_success": 0.269,
+      "patched_success": 0.161,
+      "reduction_pp": 10.8,
+      "relative_reduction": 0.4015,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "cvss_critical_first",
+      "k": 5,
+      "baseline_success": 0.269,
+      "patched_success": 0.161,
+      "reduction_pp": 10.8,
+      "relative_reduction": 0.4015,
+      "patches": [
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ],
+        [
+          "reception_pc",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "random",
+      "k": 1,
+      "baseline_success": 0.269,
+      "patched_success": 0.269,
+      "reduction_pp": 0.0,
+      "relative_reduction": 0.0,
+      "patches": [
+        [
+          "sales_laptop",
+          "CVE-2024-1060"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "random",
+      "k": 3,
+      "baseline_success": 0.269,
+      "patched_success": 0.269,
+      "reduction_pp": 0.0,
+      "relative_reduction": 0.0,
+      "patches": [
+        [
+          "sales_laptop",
+          "CVE-2024-1060"
+        ],
+        [
+          "sales_laptop",
+          "CVE-2024-1031"
+        ],
+        [
+          "dev_laptop",
+          "CVE-2024-1029"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "random",
+      "k": 5,
+      "baseline_success": 0.269,
+      "patched_success": 0.264,
+      "reduction_pp": 0.5,
+      "relative_reduction": 0.0186,
+      "patches": [
+        [
+          "sales_laptop",
+          "CVE-2024-1060"
+        ],
+        [
+          "sales_laptop",
+          "CVE-2024-1031"
+        ],
+        [
+          "dev_laptop",
+          "CVE-2024-1029"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ],
+        [
+          "backup_server",
+          "CVE-2024-1016"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "rule_based",
+      "k": 1,
+      "baseline_success": 0.269,
+      "patched_success": 0.2255,
+      "reduction_pp": 4.35,
+      "relative_reduction": 0.1617,
+      "patches": [
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": 2.9
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "rule_based",
+      "k": 3,
+      "baseline_success": 0.269,
+      "patched_success": 0.161,
+      "reduction_pp": 10.8,
+      "relative_reduction": 0.4015,
+      "patches": [
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "file_server",
+          "CVE-2024-1008"
+        ]
+      ],
+      "ranking_seconds": 2.9
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "rule_based",
+      "k": 5,
+      "baseline_success": 0.269,
+      "patched_success": 0.161,
+      "reduction_pp": 10.8,
+      "relative_reduction": 0.4015,
+      "patches": [
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "file_server",
+          "CVE-2024-1008"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 2.9
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "gnn",
+      "k": 1,
+      "baseline_success": 0.269,
+      "patched_success": 0.2255,
+      "reduction_pp": 4.35,
+      "relative_reduction": 0.1617,
+      "patches": [
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": 4.2
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "gnn",
+      "k": 3,
+      "baseline_success": 0.269,
+      "patched_success": 0.172,
+      "reduction_pp": 9.7,
+      "relative_reduction": 0.3606,
+      "patches": [
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "file_server",
+          "CVE-2024-1008"
+        ]
+      ],
+      "ranking_seconds": 4.2
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "seed": 73,
+      "method": "gnn",
+      "k": 5,
+      "baseline_success": 0.269,
+      "patched_success": 0.161,
+      "reduction_pp": 10.8,
+      "relative_reduction": 0.4015,
+      "patches": [
+        [
+          "web_server",
+          "CVE-2024-1002"
+        ],
+        [
+          "vpn_client_old",
+          "CVE-2024-1001"
+        ],
+        [
+          "file_server",
+          "CVE-2024-1008"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "internet_gateway",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 4.2
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "cvss",
+      "k": 1,
+      "baseline_success": 0.077,
+      "patched_success": 0.0485,
+      "reduction_pp": 2.85,
+      "relative_reduction": 0.3701,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "cvss",
+      "k": 3,
+      "baseline_success": 0.077,
+      "patched_success": 0.048,
+      "reduction_pp": 2.9,
+      "relative_reduction": 0.3766,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "cvss",
+      "k": 5,
+      "baseline_success": 0.077,
+      "patched_success": 0.0,
+      "reduction_pp": 7.7,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "dmz_firewall",
+          "CVE-2024-1012"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "cvss_critical_first",
+      "k": 1,
+      "baseline_success": 0.077,
+      "patched_success": 0.0,
+      "reduction_pp": 7.7,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "cvss_critical_first",
+      "k": 3,
+      "baseline_success": 0.077,
+      "patched_success": 0.0,
+      "reduction_pp": 7.7,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "cvss_critical_first",
+      "k": 5,
+      "baseline_success": 0.077,
+      "patched_success": 0.0,
+      "reduction_pp": 7.7,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "dmz_firewall",
+          "CVE-2024-1012"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "random",
+      "k": 1,
+      "baseline_success": 0.077,
+      "patched_success": 0.077,
+      "reduction_pp": 0.0,
+      "relative_reduction": 0.0,
+      "patches": [
+        [
+          "mail_server",
+          "CVE-2024-1007"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "random",
+      "k": 3,
+      "baseline_success": 0.077,
+      "patched_success": 0.0285,
+      "reduction_pp": 4.85,
+      "relative_reduction": 0.6299,
+      "patches": [
+        [
+          "mail_server",
+          "CVE-2024-1007"
+        ],
+        [
+          "monitoring",
+          "CVE-2024-1017"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "random",
+      "k": 5,
+      "baseline_success": 0.077,
+      "patched_success": 0.0285,
+      "reduction_pp": 4.85,
+      "relative_reduction": 0.6299,
+      "patches": [
+        [
+          "mail_server",
+          "CVE-2024-1007"
+        ],
+        [
+          "monitoring",
+          "CVE-2024-1017"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "internet_gw",
+          "CVE-2024-1028"
+        ],
+        [
+          "admin_pc",
+          "CVE-2024-1085"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "rule_based",
+      "k": 1,
+      "baseline_success": 0.077,
+      "patched_success": 0.0,
+      "reduction_pp": 7.7,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": 5.9
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "rule_based",
+      "k": 3,
+      "baseline_success": 0.077,
+      "patched_success": 0.0,
+      "reduction_pp": 7.7,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server",
+          "CVE-2024-1005"
+        ]
+      ],
+      "ranking_seconds": 5.9
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "rule_based",
+      "k": 5,
+      "baseline_success": 0.077,
+      "patched_success": 0.0,
+      "reduction_pp": 7.7,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server",
+          "CVE-2024-1005"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": 5.9
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "gnn",
+      "k": 1,
+      "baseline_success": 0.077,
+      "patched_success": 0.0,
+      "reduction_pp": 7.7,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": 15.3
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "gnn",
+      "k": 3,
+      "baseline_success": 0.077,
+      "patched_success": 0.0,
+      "reduction_pp": 7.7,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server",
+          "CVE-2024-1005"
+        ]
+      ],
+      "ranking_seconds": 15.3
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "gnn",
+      "k": 5,
+      "baseline_success": 0.077,
+      "patched_success": 0.0,
+      "reduction_pp": 7.7,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server",
+          "CVE-2024-1005"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": 15.3
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "cvss",
+      "k": 1,
+      "baseline_success": 0.077,
+      "patched_success": 0.0485,
+      "reduction_pp": 2.85,
+      "relative_reduction": 0.3701,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "cvss",
+      "k": 3,
+      "baseline_success": 0.077,
+      "patched_success": 0.048,
+      "reduction_pp": 2.9,
+      "relative_reduction": 0.3766,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "cvss",
+      "k": 5,
+      "baseline_success": 0.077,
+      "patched_success": 0.0,
+      "reduction_pp": 7.7,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "dmz_firewall",
+          "CVE-2024-1012"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "cvss_critical_first",
+      "k": 1,
+      "baseline_success": 0.077,
+      "patched_success": 0.0485,
+      "reduction_pp": 2.85,
+      "relative_reduction": 0.3701,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "cvss_critical_first",
+      "k": 3,
+      "baseline_success": 0.077,
+      "patched_success": 0.048,
+      "reduction_pp": 2.9,
+      "relative_reduction": 0.3766,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "cvss_critical_first",
+      "k": 5,
+      "baseline_success": 0.077,
+      "patched_success": 0.0,
+      "reduction_pp": 7.7,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "dmz_firewall",
+          "CVE-2024-1012"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "random",
+      "k": 1,
+      "baseline_success": 0.077,
+      "patched_success": 0.077,
+      "reduction_pp": 0.0,
+      "relative_reduction": 0.0,
+      "patches": [
+        [
+          "mail_server",
+          "CVE-2024-1007"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "random",
+      "k": 3,
+      "baseline_success": 0.077,
+      "patched_success": 0.0285,
+      "reduction_pp": 4.85,
+      "relative_reduction": 0.6299,
+      "patches": [
+        [
+          "mail_server",
+          "CVE-2024-1007"
+        ],
+        [
+          "monitoring",
+          "CVE-2024-1017"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "random",
+      "k": 5,
+      "baseline_success": 0.077,
+      "patched_success": 0.0285,
+      "reduction_pp": 4.85,
+      "relative_reduction": 0.6299,
+      "patches": [
+        [
+          "mail_server",
+          "CVE-2024-1007"
+        ],
+        [
+          "monitoring",
+          "CVE-2024-1017"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "internet_gw",
+          "CVE-2024-1028"
+        ],
+        [
+          "admin_pc",
+          "CVE-2024-1085"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "rule_based",
+      "k": 1,
+      "baseline_success": 0.077,
+      "patched_success": 0.0285,
+      "reduction_pp": 4.85,
+      "relative_reduction": 0.6299,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 5.9
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "rule_based",
+      "k": 3,
+      "baseline_success": 0.077,
+      "patched_success": 0.03,
+      "reduction_pp": 4.7,
+      "relative_reduction": 0.6104,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server",
+          "CVE-2024-1005"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ]
+      ],
+      "ranking_seconds": 5.9
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "rule_based",
+      "k": 5,
+      "baseline_success": 0.077,
+      "patched_success": 0.0,
+      "reduction_pp": 7.7,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server",
+          "CVE-2024-1005"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": 5.9
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "gnn",
+      "k": 1,
+      "baseline_success": 0.077,
+      "patched_success": 0.0285,
+      "reduction_pp": 4.85,
+      "relative_reduction": 0.6299,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 15.3
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "gnn",
+      "k": 3,
+      "baseline_success": 0.077,
+      "patched_success": 0.03,
+      "reduction_pp": 4.7,
+      "relative_reduction": 0.6104,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server",
+          "CVE-2024-1005"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ]
+      ],
+      "ranking_seconds": 15.3
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 11,
+      "method": "gnn",
+      "k": 5,
+      "baseline_success": 0.077,
+      "patched_success": 0.0,
+      "reduction_pp": 7.7,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server",
+          "CVE-2024-1005"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": 15.3
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "cvss",
+      "k": 1,
+      "baseline_success": 0.085,
+      "patched_success": 0.053,
+      "reduction_pp": 3.2,
+      "relative_reduction": 0.3765,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "cvss",
+      "k": 3,
+      "baseline_success": 0.085,
+      "patched_success": 0.0525,
+      "reduction_pp": 3.25,
+      "relative_reduction": 0.3824,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "cvss",
+      "k": 5,
+      "baseline_success": 0.085,
+      "patched_success": 0.0,
+      "reduction_pp": 8.5,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "dmz_firewall",
+          "CVE-2024-1012"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "cvss_critical_first",
+      "k": 1,
+      "baseline_success": 0.085,
+      "patched_success": 0.0,
+      "reduction_pp": 8.5,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "cvss_critical_first",
+      "k": 3,
+      "baseline_success": 0.085,
+      "patched_success": 0.0,
+      "reduction_pp": 8.5,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "cvss_critical_first",
+      "k": 5,
+      "baseline_success": 0.085,
+      "patched_success": 0.0,
+      "reduction_pp": 8.5,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "dmz_firewall",
+          "CVE-2024-1012"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "random",
+      "k": 1,
+      "baseline_success": 0.085,
+      "patched_success": 0.0795,
+      "reduction_pp": 0.55,
+      "relative_reduction": 0.0647,
+      "patches": [
+        [
+          "file_server",
+          "CVE-2024-1008"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "random",
+      "k": 3,
+      "baseline_success": 0.085,
+      "patched_success": 0.0265,
+      "reduction_pp": 5.85,
+      "relative_reduction": 0.6882,
+      "patches": [
+        [
+          "file_server",
+          "CVE-2024-1008"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "random",
+      "k": 5,
+      "baseline_success": 0.085,
+      "patched_success": 0.0265,
+      "reduction_pp": 5.85,
+      "relative_reduction": 0.6882,
+      "patches": [
+        [
+          "file_server",
+          "CVE-2024-1008"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ],
+        [
+          "mail_server",
+          "CVE-2024-1007"
+        ],
+        [
+          "dev_workstation",
+          "CVE-2024-1086"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "rule_based",
+      "k": 1,
+      "baseline_success": 0.085,
+      "patched_success": 0.0,
+      "reduction_pp": 8.5,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": 5.4
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "rule_based",
+      "k": 3,
+      "baseline_success": 0.085,
+      "patched_success": 0.0,
+      "reduction_pp": 8.5,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ]
+      ],
+      "ranking_seconds": 5.4
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "rule_based",
+      "k": 5,
+      "baseline_success": 0.085,
+      "patched_success": 0.0,
+      "reduction_pp": 8.5,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": 5.4
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "gnn",
+      "k": 1,
+      "baseline_success": 0.085,
+      "patched_success": 0.0,
+      "reduction_pp": 8.5,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": 6.8
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "gnn",
+      "k": 3,
+      "baseline_success": 0.085,
+      "patched_success": 0.0,
+      "reduction_pp": 8.5,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ]
+      ],
+      "ranking_seconds": 6.8
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "gnn",
+      "k": 5,
+      "baseline_success": 0.085,
+      "patched_success": 0.0,
+      "reduction_pp": 8.5,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": 6.8
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "cvss",
+      "k": 1,
+      "baseline_success": 0.085,
+      "patched_success": 0.053,
+      "reduction_pp": 3.2,
+      "relative_reduction": 0.3765,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "cvss",
+      "k": 3,
+      "baseline_success": 0.085,
+      "patched_success": 0.0525,
+      "reduction_pp": 3.25,
+      "relative_reduction": 0.3824,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "cvss",
+      "k": 5,
+      "baseline_success": 0.085,
+      "patched_success": 0.0,
+      "reduction_pp": 8.5,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "dmz_firewall",
+          "CVE-2024-1012"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "cvss_critical_first",
+      "k": 1,
+      "baseline_success": 0.085,
+      "patched_success": 0.053,
+      "reduction_pp": 3.2,
+      "relative_reduction": 0.3765,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "cvss_critical_first",
+      "k": 3,
+      "baseline_success": 0.085,
+      "patched_success": 0.0525,
+      "reduction_pp": 3.25,
+      "relative_reduction": 0.3824,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "cvss_critical_first",
+      "k": 5,
+      "baseline_success": 0.085,
+      "patched_success": 0.0,
+      "reduction_pp": 8.5,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "dmz_firewall",
+          "CVE-2024-1012"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "random",
+      "k": 1,
+      "baseline_success": 0.085,
+      "patched_success": 0.0795,
+      "reduction_pp": 0.55,
+      "relative_reduction": 0.0647,
+      "patches": [
+        [
+          "file_server",
+          "CVE-2024-1008"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "random",
+      "k": 3,
+      "baseline_success": 0.085,
+      "patched_success": 0.0265,
+      "reduction_pp": 5.85,
+      "relative_reduction": 0.6882,
+      "patches": [
+        [
+          "file_server",
+          "CVE-2024-1008"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "random",
+      "k": 5,
+      "baseline_success": 0.085,
+      "patched_success": 0.0265,
+      "reduction_pp": 5.85,
+      "relative_reduction": 0.6882,
+      "patches": [
+        [
+          "file_server",
+          "CVE-2024-1008"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ],
+        [
+          "mail_server",
+          "CVE-2024-1007"
+        ],
+        [
+          "dev_workstation",
+          "CVE-2024-1086"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "rule_based",
+      "k": 1,
+      "baseline_success": 0.085,
+      "patched_success": 0.032,
+      "reduction_pp": 5.3,
+      "relative_reduction": 0.6235,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 5.4
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "rule_based",
+      "k": 3,
+      "baseline_success": 0.085,
+      "patched_success": 0.0,
+      "reduction_pp": 8.5,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": 5.4
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "rule_based",
+      "k": 5,
+      "baseline_success": 0.085,
+      "patched_success": 0.0,
+      "reduction_pp": 8.5,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": 5.4
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "gnn",
+      "k": 1,
+      "baseline_success": 0.085,
+      "patched_success": 0.032,
+      "reduction_pp": 5.3,
+      "relative_reduction": 0.6235,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 6.8
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "gnn",
+      "k": 3,
+      "baseline_success": 0.085,
+      "patched_success": 0.0,
+      "reduction_pp": 8.5,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": 6.8
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 42,
+      "method": "gnn",
+      "k": 5,
+      "baseline_success": 0.085,
+      "patched_success": 0.0,
+      "reduction_pp": 8.5,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": 6.8
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "cvss",
+      "k": 1,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0565,
+      "reduction_pp": 2.7,
+      "relative_reduction": 0.3234,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "cvss",
+      "k": 3,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0565,
+      "reduction_pp": 2.7,
+      "relative_reduction": 0.3234,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "cvss",
+      "k": 5,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0,
+      "reduction_pp": 8.35,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "dmz_firewall",
+          "CVE-2024-1012"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "cvss_critical_first",
+      "k": 1,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0,
+      "reduction_pp": 8.35,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "cvss_critical_first",
+      "k": 3,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0,
+      "reduction_pp": 8.35,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "cvss_critical_first",
+      "k": 5,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0,
+      "reduction_pp": 8.35,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "dmz_firewall",
+          "CVE-2024-1012"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "random",
+      "k": 1,
+      "baseline_success": 0.0835,
+      "patched_success": 0.056,
+      "reduction_pp": 2.75,
+      "relative_reduction": 0.3293,
+      "patches": [
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "random",
+      "k": 3,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0355,
+      "reduction_pp": 4.8,
+      "relative_reduction": 0.5749,
+      "patches": [
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "app_server",
+          "CVE-2024-1005"
+        ],
+        [
+          "admin_pc",
+          "CVE-2024-1085"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "random",
+      "k": 5,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0355,
+      "reduction_pp": 4.8,
+      "relative_reduction": 0.5749,
+      "patches": [
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "app_server",
+          "CVE-2024-1005"
+        ],
+        [
+          "admin_pc",
+          "CVE-2024-1085"
+        ],
+        [
+          "web_server_1",
+          "CVE-2024-1013"
+        ],
+        [
+          "analytics_db",
+          "CVE-2024-1010"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "rule_based",
+      "k": 1,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0,
+      "reduction_pp": 8.35,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": 7.0
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "rule_based",
+      "k": 3,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0,
+      "reduction_pp": 8.35,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": 7.0
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "rule_based",
+      "k": 5,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0,
+      "reduction_pp": 8.35,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "app_server",
+          "CVE-2024-1005"
+        ]
+      ],
+      "ranking_seconds": 7.0
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "gnn",
+      "k": 1,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0,
+      "reduction_pp": 8.35,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": 11.0
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "gnn",
+      "k": 3,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0,
+      "reduction_pp": 8.35,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server",
+          "CVE-2024-1005"
+        ]
+      ],
+      "ranking_seconds": 11.0
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "gnn",
+      "k": 5,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0,
+      "reduction_pp": 8.35,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "customer_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server",
+          "CVE-2024-1005"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": 11.0
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "cvss",
+      "k": 1,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0565,
+      "reduction_pp": 2.7,
+      "relative_reduction": 0.3234,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "cvss",
+      "k": 3,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0565,
+      "reduction_pp": 2.7,
+      "relative_reduction": 0.3234,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "cvss",
+      "k": 5,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0,
+      "reduction_pp": 8.35,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "dmz_firewall",
+          "CVE-2024-1012"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "cvss_critical_first",
+      "k": 1,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0565,
+      "reduction_pp": 2.7,
+      "relative_reduction": 0.3234,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "cvss_critical_first",
+      "k": 3,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0565,
+      "reduction_pp": 2.7,
+      "relative_reduction": 0.3234,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "cvss_critical_first",
+      "k": 5,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0,
+      "reduction_pp": 8.35,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "web_server_2",
+          "CVE-2024-1002"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "dmz_firewall",
+          "CVE-2024-1012"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "random",
+      "k": 1,
+      "baseline_success": 0.0835,
+      "patched_success": 0.056,
+      "reduction_pp": 2.75,
+      "relative_reduction": 0.3293,
+      "patches": [
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "random",
+      "k": 3,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0355,
+      "reduction_pp": 4.8,
+      "relative_reduction": 0.5749,
+      "patches": [
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "app_server",
+          "CVE-2024-1005"
+        ],
+        [
+          "admin_pc",
+          "CVE-2024-1085"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "random",
+      "k": 5,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0355,
+      "reduction_pp": 4.8,
+      "relative_reduction": 0.5749,
+      "patches": [
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "app_server",
+          "CVE-2024-1005"
+        ],
+        [
+          "admin_pc",
+          "CVE-2024-1085"
+        ],
+        [
+          "web_server_1",
+          "CVE-2024-1013"
+        ],
+        [
+          "analytics_db",
+          "CVE-2024-1010"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "rule_based",
+      "k": 1,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0275,
+      "reduction_pp": 5.6,
+      "relative_reduction": 0.6707,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 7.0
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "rule_based",
+      "k": 3,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0,
+      "reduction_pp": 8.35,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": 7.0
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "rule_based",
+      "k": 5,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0,
+      "reduction_pp": 8.35,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "app_server",
+          "CVE-2024-1005"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ]
+      ],
+      "ranking_seconds": 7.0
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "gnn",
+      "k": 1,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0275,
+      "reduction_pp": 5.6,
+      "relative_reduction": 0.6707,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 11.0
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "gnn",
+      "k": 3,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0,
+      "reduction_pp": 8.35,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server",
+          "CVE-2024-1005"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": 11.0
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "seed": 73,
+      "method": "gnn",
+      "k": 5,
+      "baseline_success": 0.0835,
+      "patched_success": 0.0,
+      "reduction_pp": 8.35,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server",
+          "CVE-2024-1005"
+        ],
+        [
+          "sarah_laptop",
+          "CVE-2024-1001"
+        ],
+        [
+          "dev_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "ldap_server",
+          "CVE-2024-1006"
+        ]
+      ],
+      "ranking_seconds": 11.0
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "cvss",
+      "k": 1,
+      "baseline_success": 0.083,
+      "patched_success": 0.082,
+      "reduction_pp": 0.1,
+      "relative_reduction": 0.012,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "cvss",
+      "k": 3,
+      "baseline_success": 0.083,
+      "patched_success": 0.0515,
+      "reduction_pp": 3.15,
+      "relative_reduction": 0.3795,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "cvss",
+      "k": 5,
+      "baseline_success": 0.083,
+      "patched_success": 0.0,
+      "reduction_pp": 8.3,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "perimeter_fw",
+          "CVE-2024-1026"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "cvss_critical_first",
+      "k": 1,
+      "baseline_success": 0.083,
+      "patched_success": 0.0615,
+      "reduction_pp": 2.15,
+      "relative_reduction": 0.259,
+      "patches": [
+        [
+          "secrets_vault",
+          "CVE-2024-1023"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "cvss_critical_first",
+      "k": 3,
+      "baseline_success": 0.083,
+      "patched_success": 0.0,
+      "reduction_pp": 8.3,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "secrets_vault",
+          "CVE-2024-1023"
+        ],
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "cvss_critical_first",
+      "k": 5,
+      "baseline_success": 0.083,
+      "patched_success": 0.0,
+      "reduction_pp": 8.3,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "secrets_vault",
+          "CVE-2024-1023"
+        ],
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "random",
+      "k": 1,
+      "baseline_success": 0.083,
+      "patched_success": 0.0825,
+      "reduction_pp": 0.05,
+      "relative_reduction": 0.006,
+      "patches": [
+        [
+          "file_server_onprem",
+          "CVE-2024-1008"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "random",
+      "k": 3,
+      "baseline_success": 0.083,
+      "patched_success": 0.0705,
+      "reduction_pp": 1.25,
+      "relative_reduction": 0.1506,
+      "patches": [
+        [
+          "file_server_onprem",
+          "CVE-2024-1008"
+        ],
+        [
+          "app_server_2",
+          "CVE-2024-1022"
+        ],
+        [
+          "ldap_dc",
+          "CVE-2024-1006"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "random",
+      "k": 5,
+      "baseline_success": 0.083,
+      "patched_success": 0.039,
+      "reduction_pp": 4.4,
+      "relative_reduction": 0.5301,
+      "patches": [
+        [
+          "file_server_onprem",
+          "CVE-2024-1008"
+        ],
+        [
+          "app_server_2",
+          "CVE-2024-1022"
+        ],
+        [
+          "ldap_dc",
+          "CVE-2024-1006"
+        ],
+        [
+          "auth_server",
+          "CVE-2024-1019"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "rule_based",
+      "k": 1,
+      "baseline_success": 0.083,
+      "patched_success": 0.031,
+      "reduction_pp": 5.2,
+      "relative_reduction": 0.6265,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 13.2
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "rule_based",
+      "k": 3,
+      "baseline_success": 0.083,
+      "patched_success": 0.0,
+      "reduction_pp": 8.3,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "secrets_vault",
+          "CVE-2024-1023"
+        ],
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": 13.2
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "rule_based",
+      "k": 5,
+      "baseline_success": 0.083,
+      "patched_success": 0.0,
+      "reduction_pp": 8.3,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "secrets_vault",
+          "CVE-2024-1023"
+        ],
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": 13.2
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "gnn",
+      "k": 1,
+      "baseline_success": 0.083,
+      "patched_success": 0.031,
+      "reduction_pp": 5.2,
+      "relative_reduction": 0.6265,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 34.1
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "gnn",
+      "k": 3,
+      "baseline_success": 0.083,
+      "patched_success": 0.031,
+      "reduction_pp": 5.2,
+      "relative_reduction": 0.6265,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "secrets_vault",
+          "CVE-2024-1023"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ]
+      ],
+      "ranking_seconds": 34.1
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "gnn",
+      "k": 5,
+      "baseline_success": 0.083,
+      "patched_success": 0.0,
+      "reduction_pp": 8.3,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "secrets_vault",
+          "CVE-2024-1023"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ],
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "api_gateway",
+          "CVE-2024-1021"
+        ]
+      ],
+      "ranking_seconds": 34.1
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "cvss",
+      "k": 1,
+      "baseline_success": 0.083,
+      "patched_success": 0.082,
+      "reduction_pp": 0.1,
+      "relative_reduction": 0.012,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "cvss",
+      "k": 3,
+      "baseline_success": 0.083,
+      "patched_success": 0.0515,
+      "reduction_pp": 3.15,
+      "relative_reduction": 0.3795,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "cvss",
+      "k": 5,
+      "baseline_success": 0.083,
+      "patched_success": 0.0,
+      "reduction_pp": 8.3,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "perimeter_fw",
+          "CVE-2024-1026"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "cvss_critical_first",
+      "k": 1,
+      "baseline_success": 0.083,
+      "patched_success": 0.082,
+      "reduction_pp": 0.1,
+      "relative_reduction": 0.012,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "cvss_critical_first",
+      "k": 3,
+      "baseline_success": 0.083,
+      "patched_success": 0.0515,
+      "reduction_pp": 3.15,
+      "relative_reduction": 0.3795,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "cvss_critical_first",
+      "k": 5,
+      "baseline_success": 0.083,
+      "patched_success": 0.0,
+      "reduction_pp": 8.3,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "perimeter_fw",
+          "CVE-2024-1026"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "random",
+      "k": 1,
+      "baseline_success": 0.083,
+      "patched_success": 0.0825,
+      "reduction_pp": 0.05,
+      "relative_reduction": 0.006,
+      "patches": [
+        [
+          "file_server_onprem",
+          "CVE-2024-1008"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "random",
+      "k": 3,
+      "baseline_success": 0.083,
+      "patched_success": 0.0705,
+      "reduction_pp": 1.25,
+      "relative_reduction": 0.1506,
+      "patches": [
+        [
+          "file_server_onprem",
+          "CVE-2024-1008"
+        ],
+        [
+          "app_server_2",
+          "CVE-2024-1022"
+        ],
+        [
+          "ldap_dc",
+          "CVE-2024-1006"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "random",
+      "k": 5,
+      "baseline_success": 0.083,
+      "patched_success": 0.039,
+      "reduction_pp": 4.4,
+      "relative_reduction": 0.5301,
+      "patches": [
+        [
+          "file_server_onprem",
+          "CVE-2024-1008"
+        ],
+        [
+          "app_server_2",
+          "CVE-2024-1022"
+        ],
+        [
+          "ldap_dc",
+          "CVE-2024-1006"
+        ],
+        [
+          "auth_server",
+          "CVE-2024-1019"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "rule_based",
+      "k": 1,
+      "baseline_success": 0.083,
+      "patched_success": 0.031,
+      "reduction_pp": 5.2,
+      "relative_reduction": 0.6265,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 13.2
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "rule_based",
+      "k": 3,
+      "baseline_success": 0.083,
+      "patched_success": 0.0,
+      "reduction_pp": 8.3,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": 13.2
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "rule_based",
+      "k": 5,
+      "baseline_success": 0.083,
+      "patched_success": 0.0,
+      "reduction_pp": 8.3,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "load_balancer",
+          "CVE-2024-1018"
+        ],
+        [
+          "app_server_2",
+          "CVE-2024-1022"
+        ]
+      ],
+      "ranking_seconds": 13.2
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "gnn",
+      "k": 1,
+      "baseline_success": 0.083,
+      "patched_success": 0.031,
+      "reduction_pp": 5.2,
+      "relative_reduction": 0.6265,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 34.1
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "gnn",
+      "k": 3,
+      "baseline_success": 0.083,
+      "patched_success": 0.031,
+      "reduction_pp": 5.2,
+      "relative_reduction": 0.6265,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ],
+        [
+          "api_gateway",
+          "CVE-2024-1021"
+        ]
+      ],
+      "ranking_seconds": 34.1
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 11,
+      "method": "gnn",
+      "k": 5,
+      "baseline_success": 0.083,
+      "patched_success": 0.0,
+      "reduction_pp": 8.3,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ],
+        [
+          "api_gateway",
+          "CVE-2024-1021"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "app_server_2",
+          "CVE-2024-1022"
+        ]
+      ],
+      "ranking_seconds": 34.1
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "cvss",
+      "k": 1,
+      "baseline_success": 0.094,
+      "patched_success": 0.0945,
+      "reduction_pp": -0.05,
+      "relative_reduction": -0.0053,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "cvss",
+      "k": 3,
+      "baseline_success": 0.094,
+      "patched_success": 0.059,
+      "reduction_pp": 3.5,
+      "relative_reduction": 0.3723,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "cvss",
+      "k": 5,
+      "baseline_success": 0.094,
+      "patched_success": 0.0,
+      "reduction_pp": 9.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "perimeter_fw",
+          "CVE-2024-1026"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "cvss_critical_first",
+      "k": 1,
+      "baseline_success": 0.094,
+      "patched_success": 0.067,
+      "reduction_pp": 2.7,
+      "relative_reduction": 0.2872,
+      "patches": [
+        [
+          "secrets_vault",
+          "CVE-2024-1023"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "cvss_critical_first",
+      "k": 3,
+      "baseline_success": 0.094,
+      "patched_success": 0.0,
+      "reduction_pp": 9.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "secrets_vault",
+          "CVE-2024-1023"
+        ],
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "cvss_critical_first",
+      "k": 5,
+      "baseline_success": 0.094,
+      "patched_success": 0.0,
+      "reduction_pp": 9.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "secrets_vault",
+          "CVE-2024-1023"
+        ],
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "random",
+      "k": 1,
+      "baseline_success": 0.094,
+      "patched_success": 0.094,
+      "reduction_pp": 0.0,
+      "relative_reduction": 0.0,
+      "patches": [
+        [
+          "dev_workstation_2",
+          "CVE-2024-1033"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "random",
+      "k": 3,
+      "baseline_success": 0.094,
+      "patched_success": 0.085,
+      "reduction_pp": 0.9,
+      "relative_reduction": 0.0957,
+      "patches": [
+        [
+          "dev_workstation_2",
+          "CVE-2024-1033"
+        ],
+        [
+          "code_repo",
+          "CVE-2024-1020"
+        ],
+        [
+          "api_gateway",
+          "CVE-2024-1021"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "random",
+      "k": 5,
+      "baseline_success": 0.094,
+      "patched_success": 0.028,
+      "reduction_pp": 6.6,
+      "relative_reduction": 0.7021,
+      "patches": [
+        [
+          "dev_workstation_2",
+          "CVE-2024-1033"
+        ],
+        [
+          "code_repo",
+          "CVE-2024-1020"
+        ],
+        [
+          "api_gateway",
+          "CVE-2024-1021"
+        ],
+        [
+          "analytics_db",
+          "CVE-2024-1010"
+        ],
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "rule_based",
+      "k": 1,
+      "baseline_success": 0.094,
+      "patched_success": 0.0345,
+      "reduction_pp": 5.95,
+      "relative_reduction": 0.633,
+      "patches": [
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": 10.1
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "rule_based",
+      "k": 3,
+      "baseline_success": 0.094,
+      "patched_success": 0.0,
+      "reduction_pp": 9.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ]
+      ],
+      "ranking_seconds": 10.1
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "rule_based",
+      "k": 5,
+      "baseline_success": 0.094,
+      "patched_success": 0.0,
+      "reduction_pp": 9.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "load_balancer",
+          "CVE-2024-1018"
+        ]
+      ],
+      "ranking_seconds": 10.1
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "gnn",
+      "k": 1,
+      "baseline_success": 0.094,
+      "patched_success": 0.0345,
+      "reduction_pp": 5.95,
+      "relative_reduction": 0.633,
+      "patches": [
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": 16.2
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "gnn",
+      "k": 3,
+      "baseline_success": 0.094,
+      "patched_success": 0.0,
+      "reduction_pp": 9.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ]
+      ],
+      "ranking_seconds": 16.2
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "gnn",
+      "k": 5,
+      "baseline_success": 0.094,
+      "patched_success": 0.0,
+      "reduction_pp": 9.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": 16.2
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "cvss",
+      "k": 1,
+      "baseline_success": 0.094,
+      "patched_success": 0.0945,
+      "reduction_pp": -0.05,
+      "relative_reduction": -0.0053,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "cvss",
+      "k": 3,
+      "baseline_success": 0.094,
+      "patched_success": 0.059,
+      "reduction_pp": 3.5,
+      "relative_reduction": 0.3723,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "cvss",
+      "k": 5,
+      "baseline_success": 0.094,
+      "patched_success": 0.0,
+      "reduction_pp": 9.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "perimeter_fw",
+          "CVE-2024-1026"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "cvss_critical_first",
+      "k": 1,
+      "baseline_success": 0.094,
+      "patched_success": 0.0945,
+      "reduction_pp": -0.05,
+      "relative_reduction": -0.0053,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "cvss_critical_first",
+      "k": 3,
+      "baseline_success": 0.094,
+      "patched_success": 0.059,
+      "reduction_pp": 3.5,
+      "relative_reduction": 0.3723,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "cvss_critical_first",
+      "k": 5,
+      "baseline_success": 0.094,
+      "patched_success": 0.0,
+      "reduction_pp": 9.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "perimeter_fw",
+          "CVE-2024-1026"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "random",
+      "k": 1,
+      "baseline_success": 0.094,
+      "patched_success": 0.094,
+      "reduction_pp": 0.0,
+      "relative_reduction": 0.0,
+      "patches": [
+        [
+          "dev_workstation_2",
+          "CVE-2024-1033"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "random",
+      "k": 3,
+      "baseline_success": 0.094,
+      "patched_success": 0.085,
+      "reduction_pp": 0.9,
+      "relative_reduction": 0.0957,
+      "patches": [
+        [
+          "dev_workstation_2",
+          "CVE-2024-1033"
+        ],
+        [
+          "code_repo",
+          "CVE-2024-1020"
+        ],
+        [
+          "api_gateway",
+          "CVE-2024-1021"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "random",
+      "k": 5,
+      "baseline_success": 0.094,
+      "patched_success": 0.0685,
+      "reduction_pp": 2.55,
+      "relative_reduction": 0.2713,
+      "patches": [
+        [
+          "dev_workstation_2",
+          "CVE-2024-1033"
+        ],
+        [
+          "code_repo",
+          "CVE-2024-1020"
+        ],
+        [
+          "api_gateway",
+          "CVE-2024-1021"
+        ],
+        [
+          "analytics_db",
+          "CVE-2024-1010"
+        ],
+        [
+          "load_balancer",
+          "CVE-2024-1018"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "rule_based",
+      "k": 1,
+      "baseline_success": 0.094,
+      "patched_success": 0.035,
+      "reduction_pp": 5.9,
+      "relative_reduction": 0.6277,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 10.1
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "rule_based",
+      "k": 3,
+      "baseline_success": 0.094,
+      "patched_success": 0.0,
+      "reduction_pp": 9.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": 10.1
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "rule_based",
+      "k": 5,
+      "baseline_success": 0.094,
+      "patched_success": 0.0,
+      "reduction_pp": 9.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "load_balancer",
+          "CVE-2024-1018"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ]
+      ],
+      "ranking_seconds": 10.1
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "gnn",
+      "k": 1,
+      "baseline_success": 0.094,
+      "patched_success": 0.035,
+      "reduction_pp": 5.9,
+      "relative_reduction": 0.6277,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 16.2
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "gnn",
+      "k": 3,
+      "baseline_success": 0.094,
+      "patched_success": 0.0,
+      "reduction_pp": 9.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": 16.2
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 42,
+      "method": "gnn",
+      "k": 5,
+      "baseline_success": 0.094,
+      "patched_success": 0.0,
+      "reduction_pp": 9.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "load_balancer",
+          "CVE-2024-1018"
+        ]
+      ],
+      "ranking_seconds": 16.2
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "cvss",
+      "k": 1,
+      "baseline_success": 0.084,
+      "patched_success": 0.0845,
+      "reduction_pp": -0.05,
+      "relative_reduction": -0.006,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "cvss",
+      "k": 3,
+      "baseline_success": 0.084,
+      "patched_success": 0.054,
+      "reduction_pp": 3.0,
+      "relative_reduction": 0.3571,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "cvss",
+      "k": 5,
+      "baseline_success": 0.084,
+      "patched_success": 0.0,
+      "reduction_pp": 8.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "perimeter_fw",
+          "CVE-2024-1026"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "cvss_critical_first",
+      "k": 1,
+      "baseline_success": 0.084,
+      "patched_success": 0.0585,
+      "reduction_pp": 2.55,
+      "relative_reduction": 0.3036,
+      "patches": [
+        [
+          "secrets_vault",
+          "CVE-2024-1023"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "cvss_critical_first",
+      "k": 3,
+      "baseline_success": 0.084,
+      "patched_success": 0.0,
+      "reduction_pp": 8.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "secrets_vault",
+          "CVE-2024-1023"
+        ],
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "cvss_critical_first",
+      "k": 5,
+      "baseline_success": 0.084,
+      "patched_success": 0.0,
+      "reduction_pp": 8.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "secrets_vault",
+          "CVE-2024-1023"
+        ],
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "random",
+      "k": 1,
+      "baseline_success": 0.084,
+      "patched_success": 0.0535,
+      "reduction_pp": 3.05,
+      "relative_reduction": 0.3631,
+      "patches": [
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "random",
+      "k": 3,
+      "baseline_success": 0.084,
+      "patched_success": 0.033,
+      "reduction_pp": 5.1,
+      "relative_reduction": 0.6071,
+      "patches": [
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "cfo_laptop",
+          "CVE-2024-1031"
+        ],
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "random",
+      "k": 5,
+      "baseline_success": 0.084,
+      "patched_success": 0.03,
+      "reduction_pp": 5.4,
+      "relative_reduction": 0.6429,
+      "patches": [
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "cfo_laptop",
+          "CVE-2024-1031"
+        ],
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "ntp_dns_server",
+          "CVE-2024-1025"
+        ],
+        [
+          "analytics_db",
+          "CVE-2024-1010"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "rule_based",
+      "k": 1,
+      "baseline_success": 0.084,
+      "patched_success": 0.0305,
+      "reduction_pp": 5.35,
+      "relative_reduction": 0.6369,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 20.2
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "rule_based",
+      "k": 3,
+      "baseline_success": 0.084,
+      "patched_success": 0.0,
+      "reduction_pp": 8.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "secrets_vault",
+          "CVE-2024-1023"
+        ]
+      ],
+      "ranking_seconds": 20.2
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "rule_based",
+      "k": 5,
+      "baseline_success": 0.084,
+      "patched_success": 0.0,
+      "reduction_pp": 8.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "secrets_vault",
+          "CVE-2024-1023"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ]
+      ],
+      "ranking_seconds": 20.2
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "gnn",
+      "k": 1,
+      "baseline_success": 0.084,
+      "patched_success": 0.0305,
+      "reduction_pp": 5.35,
+      "relative_reduction": 0.6369,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 36.1
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "gnn",
+      "k": 3,
+      "baseline_success": 0.084,
+      "patched_success": 0.0,
+      "reduction_pp": 8.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "secrets_vault",
+          "CVE-2024-1023"
+        ]
+      ],
+      "ranking_seconds": 36.1
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "gnn",
+      "k": 5,
+      "baseline_success": 0.084,
+      "patched_success": 0.0,
+      "reduction_pp": 8.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "primary_db",
+          "CVE-2024-1009"
+        ],
+        [
+          "secrets_vault",
+          "CVE-2024-1023"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": 36.1
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "cvss",
+      "k": 1,
+      "baseline_success": 0.084,
+      "patched_success": 0.0845,
+      "reduction_pp": -0.05,
+      "relative_reduction": -0.006,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "cvss",
+      "k": 3,
+      "baseline_success": 0.084,
+      "patched_success": 0.054,
+      "reduction_pp": 3.0,
+      "relative_reduction": 0.3571,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "cvss",
+      "k": 5,
+      "baseline_success": 0.084,
+      "patched_success": 0.0,
+      "reduction_pp": 8.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "perimeter_fw",
+          "CVE-2024-1026"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "cvss_critical_first",
+      "k": 1,
+      "baseline_success": 0.084,
+      "patched_success": 0.0845,
+      "reduction_pp": -0.05,
+      "relative_reduction": -0.006,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "cvss_critical_first",
+      "k": 3,
+      "baseline_success": 0.084,
+      "patched_success": 0.054,
+      "reduction_pp": 3.0,
+      "relative_reduction": 0.3571,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "cvss_critical_first",
+      "k": 5,
+      "baseline_success": 0.084,
+      "patched_success": 0.0,
+      "reduction_pp": 8.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "dmz_web_1",
+          "CVE-2024-1002"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "perimeter_fw",
+          "CVE-2024-1026"
+        ],
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "random",
+      "k": 1,
+      "baseline_success": 0.084,
+      "patched_success": 0.0535,
+      "reduction_pp": 3.05,
+      "relative_reduction": 0.3631,
+      "patches": [
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "random",
+      "k": 3,
+      "baseline_success": 0.084,
+      "patched_success": 0.0535,
+      "reduction_pp": 3.05,
+      "relative_reduction": 0.3631,
+      "patches": [
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "cfo_laptop",
+          "CVE-2024-1031"
+        ],
+        [
+          "ntp_dns_server",
+          "CVE-2024-1025"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "random",
+      "k": 5,
+      "baseline_success": 0.084,
+      "patched_success": 0.048,
+      "reduction_pp": 3.6,
+      "relative_reduction": 0.4286,
+      "patches": [
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "cfo_laptop",
+          "CVE-2024-1031"
+        ],
+        [
+          "ntp_dns_server",
+          "CVE-2024-1025"
+        ],
+        [
+          "analytics_db",
+          "CVE-2024-1010"
+        ],
+        [
+          "backup_onprem",
+          "CVE-2024-1016"
+        ]
+      ],
+      "ranking_seconds": null
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "rule_based",
+      "k": 1,
+      "baseline_success": 0.084,
+      "patched_success": 0.0305,
+      "reduction_pp": 5.35,
+      "relative_reduction": 0.6369,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 20.2
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "rule_based",
+      "k": 3,
+      "baseline_success": 0.084,
+      "patched_success": 0.0,
+      "reduction_pp": 8.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ]
+      ],
+      "ranking_seconds": 20.2
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "rule_based",
+      "k": 5,
+      "baseline_success": 0.084,
+      "patched_success": 0.0,
+      "reduction_pp": 8.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ],
+        [
+          "hr_workstation",
+          "CVE-2024-1001"
+        ],
+        [
+          "app_server_2",
+          "CVE-2024-1022"
+        ]
+      ],
+      "ranking_seconds": 20.2
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "gnn",
+      "k": 1,
+      "baseline_success": 0.084,
+      "patched_success": 0.0305,
+      "reduction_pp": 5.35,
+      "relative_reduction": 0.6369,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ]
+      ],
+      "ranking_seconds": 36.1
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "gnn",
+      "k": 3,
+      "baseline_success": 0.084,
+      "patched_success": 0.0,
+      "reduction_pp": 8.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ]
+      ],
+      "ranking_seconds": 36.1
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "seed": 73,
+      "method": "gnn",
+      "k": 5,
+      "baseline_success": 0.084,
+      "patched_success": 0.0,
+      "reduction_pp": 8.4,
+      "relative_reduction": 1.0,
+      "patches": [
+        [
+          "internal_fw",
+          "CVE-2024-1011"
+        ],
+        [
+          "app_server_1",
+          "CVE-2024-1005"
+        ],
+        [
+          "build_server",
+          "CVE-2024-1003"
+        ],
+        [
+          "app_server_2",
+          "CVE-2024-1022"
+        ],
+        [
+          "api_gateway",
+          "CVE-2024-1021"
+        ]
+      ],
+      "ranking_seconds": 36.1
+    }
+  ],
+  "summary": [
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "cvss",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.087,
+      "reduction_pp_mean": 0.0,
+      "reduction_pp_std": 0.09
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "cvss",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0548,
+      "reduction_pp_mean": 3.22,
+      "reduction_pp_std": 0.26
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "cvss",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.7,
+      "reduction_pp_std": 0.61
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "cvss_critical_first",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0623,
+      "reduction_pp_mean": 2.47,
+      "reduction_pp_std": 0.28
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "cvss_critical_first",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.7,
+      "reduction_pp_std": 0.61
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "cvss_critical_first",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.7,
+      "reduction_pp_std": 0.61
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "gnn",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.032,
+      "reduction_pp_mean": 5.5,
+      "reduction_pp_std": 0.4
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "gnn",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0103,
+      "reduction_pp_mean": 7.67,
+      "reduction_pp_std": 2.19
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "gnn",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.7,
+      "reduction_pp_std": 0.61
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "random",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0767,
+      "reduction_pp_mean": 1.03,
+      "reduction_pp_std": 1.75
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "random",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0628,
+      "reduction_pp_mean": 2.42,
+      "reduction_pp_std": 2.33
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "random",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0323,
+      "reduction_pp_mean": 5.47,
+      "reduction_pp_std": 1.1
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "rule_based",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.032,
+      "reduction_pp_mean": 5.5,
+      "reduction_pp_std": 0.4
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "rule_based",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.7,
+      "reduction_pp_std": 0.61
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "rule_based",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.7,
+      "reduction_pp_std": 0.61
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "method": "cvss",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0527,
+      "reduction_pp_mean": 2.92,
+      "reduction_pp_std": 0.26
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "method": "cvss",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0523,
+      "reduction_pp_mean": 2.95,
+      "reduction_pp_std": 0.28
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "method": "cvss",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.18,
+      "reduction_pp_std": 0.43
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "method": "cvss_critical_first",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.18,
+      "reduction_pp_std": 0.43
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "method": "cvss_critical_first",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.18,
+      "reduction_pp_std": 0.43
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "method": "cvss_critical_first",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.18,
+      "reduction_pp_std": 0.43
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "method": "gnn",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.18,
+      "reduction_pp_std": 0.43
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "method": "gnn",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.18,
+      "reduction_pp_std": 0.43
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "method": "gnn",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.18,
+      "reduction_pp_std": 0.43
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "method": "random",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0708,
+      "reduction_pp_mean": 1.1,
+      "reduction_pp_std": 1.46
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "method": "random",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0302,
+      "reduction_pp_mean": 5.17,
+      "reduction_pp_std": 0.59
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "method": "random",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0302,
+      "reduction_pp_mean": 5.17,
+      "reduction_pp_std": 0.59
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "method": "rule_based",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.18,
+      "reduction_pp_std": 0.43
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "method": "rule_based",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.18,
+      "reduction_pp_std": 0.43
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "enterprise_20n",
+      "method": "rule_based",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.18,
+      "reduction_pp_std": 0.43
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "method": "cvss",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.2502,
+      "reduction_pp_mean": 3.47,
+      "reduction_pp_std": 0.16
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "method": "cvss",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.172,
+      "reduction_pp_mean": 11.28,
+      "reduction_pp_std": 0.42
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "method": "cvss",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.172,
+      "reduction_pp_mean": 11.28,
+      "reduction_pp_std": 0.42
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "method": "cvss_critical_first",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 28.48,
+      "reduction_pp_std": 1.38
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "method": "cvss_critical_first",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 28.48,
+      "reduction_pp_std": 1.38
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "method": "cvss_critical_first",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 28.48,
+      "reduction_pp_std": 1.38
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "method": "gnn",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 28.48,
+      "reduction_pp_std": 1.38
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "method": "gnn",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 28.48,
+      "reduction_pp_std": 1.38
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "method": "gnn",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 28.48,
+      "reduction_pp_std": 1.38
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "method": "random",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.2727,
+      "reduction_pp_mean": 1.22,
+      "reduction_pp_std": 2.11
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "method": "random",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.183,
+      "reduction_pp_mean": 10.18,
+      "reduction_pp_std": 14.59
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "method": "random",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.1477,
+      "reduction_pp_mean": 13.72,
+      "reduction_pp_std": 11.73
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "method": "rule_based",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 28.48,
+      "reduction_pp_std": 1.38
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "method": "rule_based",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 28.48,
+      "reduction_pp_std": 1.38
+    },
+    {
+      "scenario": "all_patchable",
+      "topology": "small_office_10n",
+      "method": "rule_based",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 28.48,
+      "reduction_pp_std": 1.38
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "cvss",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.087,
+      "reduction_pp_mean": 0.0,
+      "reduction_pp_std": 0.09
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "cvss",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0548,
+      "reduction_pp_mean": 3.22,
+      "reduction_pp_std": 0.26
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "cvss",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.7,
+      "reduction_pp_std": 0.61
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "cvss_critical_first",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.087,
+      "reduction_pp_mean": 0.0,
+      "reduction_pp_std": 0.09
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "cvss_critical_first",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0548,
+      "reduction_pp_mean": 3.22,
+      "reduction_pp_std": 0.26
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "cvss_critical_first",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.7,
+      "reduction_pp_std": 0.61
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "gnn",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0322,
+      "reduction_pp_mean": 5.48,
+      "reduction_pp_std": 0.37
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "gnn",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0103,
+      "reduction_pp_mean": 7.67,
+      "reduction_pp_std": 2.19
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "gnn",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.7,
+      "reduction_pp_std": 0.61
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "random",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0767,
+      "reduction_pp_mean": 1.03,
+      "reduction_pp_std": 1.75
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "random",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0697,
+      "reduction_pp_mean": 1.73,
+      "reduction_pp_std": 1.15
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "random",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0518,
+      "reduction_pp_mean": 3.52,
+      "reduction_pp_std": 0.93
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "rule_based",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0322,
+      "reduction_pp_mean": 5.48,
+      "reduction_pp_std": 0.37
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "rule_based",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.7,
+      "reduction_pp_std": 0.61
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "cloud_hybrid_30n",
+      "method": "rule_based",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.087,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.7,
+      "reduction_pp_std": 0.61
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "method": "cvss",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0527,
+      "reduction_pp_mean": 2.92,
+      "reduction_pp_std": 0.26
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "method": "cvss",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0523,
+      "reduction_pp_mean": 2.95,
+      "reduction_pp_std": 0.28
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "method": "cvss",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.18,
+      "reduction_pp_std": 0.43
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "method": "cvss_critical_first",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0527,
+      "reduction_pp_mean": 2.92,
+      "reduction_pp_std": 0.26
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "method": "cvss_critical_first",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0523,
+      "reduction_pp_mean": 2.95,
+      "reduction_pp_std": 0.28
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "method": "cvss_critical_first",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.18,
+      "reduction_pp_std": 0.43
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "method": "gnn",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0293,
+      "reduction_pp_mean": 5.25,
+      "reduction_pp_std": 0.38
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "method": "gnn",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.01,
+      "reduction_pp_mean": 7.18,
+      "reduction_pp_std": 2.15
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "method": "gnn",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.18,
+      "reduction_pp_std": 0.43
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "method": "random",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0708,
+      "reduction_pp_mean": 1.1,
+      "reduction_pp_std": 1.46
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "method": "random",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0302,
+      "reduction_pp_mean": 5.17,
+      "reduction_pp_std": 0.59
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "method": "random",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0302,
+      "reduction_pp_mean": 5.17,
+      "reduction_pp_std": 0.59
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "method": "rule_based",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0293,
+      "reduction_pp_mean": 5.25,
+      "reduction_pp_std": 0.38
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "method": "rule_based",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.01,
+      "reduction_pp_mean": 7.18,
+      "reduction_pp_std": 2.15
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "enterprise_20n",
+      "method": "rule_based",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.0818,
+      "patched_success_mean": 0.0,
+      "reduction_pp_mean": 8.18,
+      "reduction_pp_std": 0.43
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "method": "cvss",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.2502,
+      "reduction_pp_mean": 3.47,
+      "reduction_pp_std": 0.16
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "method": "cvss",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.172,
+      "reduction_pp_mean": 11.28,
+      "reduction_pp_std": 0.42
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "method": "cvss",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.172,
+      "reduction_pp_mean": 11.28,
+      "reduction_pp_std": 0.42
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "method": "cvss_critical_first",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.2502,
+      "reduction_pp_mean": 3.47,
+      "reduction_pp_std": 0.16
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "method": "cvss_critical_first",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.172,
+      "reduction_pp_mean": 11.28,
+      "reduction_pp_std": 0.42
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "method": "cvss_critical_first",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.172,
+      "reduction_pp_mean": 11.28,
+      "reduction_pp_std": 0.42
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "method": "gnn",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.2362,
+      "reduction_pp_mean": 4.87,
+      "reduction_pp_std": 0.53
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "method": "gnn",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.1757,
+      "reduction_pp_mean": 10.92,
+      "reduction_pp_std": 1.05
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "method": "gnn",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.172,
+      "reduction_pp_mean": 11.28,
+      "reduction_pp_std": 0.42
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "method": "random",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.2727,
+      "reduction_pp_mean": 1.22,
+      "reduction_pp_std": 2.11
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "method": "random",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.2727,
+      "reduction_pp_mean": 1.22,
+      "reduction_pp_std": 2.11
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "method": "random",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.2357,
+      "reduction_pp_mean": 4.92,
+      "reduction_pp_std": 4.67
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "method": "rule_based",
+      "k": 1,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.2362,
+      "reduction_pp_mean": 4.87,
+      "reduction_pp_std": 0.53
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "method": "rule_based",
+      "k": 3,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.172,
+      "reduction_pp_mean": 11.28,
+      "reduction_pp_std": 0.42
+    },
+    {
+      "scenario": "critical_unpatchable",
+      "topology": "small_office_10n",
+      "method": "rule_based",
+      "k": 5,
+      "n_seeds": 3,
+      "baseline_success_mean": 0.2848,
+      "patched_success_mean": 0.172,
+      "reduction_pp_mean": 11.28,
+      "reduction_pp_std": 0.42
+    }
+  ],
+  "meta": {
+    "generated_at": "2026-12-02T00:31:38.555089+00:00",
+    "seeds": [
+      11,
+      42,
+      73
+    ],
+    "n_eval_episodes": 2000,
+    "n_eval_per_patch": 150,
+    "engines": [
+      "rule_based",
+      "gnn"
+    ],
+    "policy": "random_attacker",
+    "detection_prob": 0.2,
+    "max_attempts": 2
+  }
+}

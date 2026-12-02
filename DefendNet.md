@@ -1,3 +1,5 @@
+> **Note (December 2026):** This file is an early brainstorming session. Its numbers (for example "blocks 90%", "87% to 12%", the savings table) are illustrative and were never measured. For measured results use `reports/benchmark_patch_ranking.md`; for rehearsal answers use `Questions.md`.
+
 # Session: ecbfcdad (Home Dir - Mar 15)
 
 **User:** DefendNet: The Cyber-Security "War Game" Dreamer

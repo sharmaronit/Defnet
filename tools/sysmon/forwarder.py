@@ -326,7 +326,13 @@ def post_heartbeat(
         "platform": platform.platform(),
         "quarantined": quarantined,
         "last_error": last_error or None,
-        "metadata": {"protected_ports": cfg.protected_ports},
+        # This agent polls for and applies quarantine/restore commands, so the
+        # dashboard may offer containment for it.
+        "metadata": {
+            "protected_ports": cfg.protected_ports,
+            "telemetry_mode": "sysmon_forwarder",
+            "response_capable": True,
+        },
     }
     return requests.post(
         f"{api_root(cfg)}/endpoints/heartbeat",

@@ -121,6 +121,27 @@ class EndpointResponseApiTests(unittest.TestCase):
         self.assertEqual(endpoint["threat_count"], 1)
         self.assertEqual(endpoint["latest_command"]["status"], "succeeded")
 
+    def test_heartbeat_only_endpoint_rejects_response_commands(self):
+        heartbeat = self.client.post(
+            "/api/endpoints/heartbeat",
+            headers={"Authorization": "Bearer agent-test-key"},
+            json={
+                "endpoint_id": "macbook-demo",
+                "hostname": "MacBook",
+                "topology": "enterprise_20n",
+                "agent_version": "macos-heartbeat-1.1.0",
+                "metadata": {"telemetry_mode": "heartbeat_only", "response_capable": False},
+            },
+        )
+        self.assertEqual(heartbeat.status_code, 200)
+        command = self.client.post(
+            "/api/endpoints/macbook-demo/commands",
+            headers={"Authorization": "Bearer response-test-key"},
+            json={"action": "quarantine", "reason": "test", "requested_by": "t"},
+        )
+        self.assertEqual(command.status_code, 409)
+        self.assertIn("heartbeat-only", command.json()["detail"])
+
     def test_sensitive_routes_fail_closed(self):
         unauthorized_heartbeat = self.client.post(
             "/api/endpoints/heartbeat",

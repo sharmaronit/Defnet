@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Locked, Metric, Panel, Shell } from "@/components/soc/Shell";
-import { MiniMap } from "@/components/soc/MiniMap";
+import { MiniMap, type MapEdge, type MapNode } from "@/components/soc/MiniMap";
 import { useReplayLatest, useSavedSimulation, useSavedSimulations, useSimulation, useStatus, useTopologies, useTopology } from "@/hooks/use-api";
 import type { DataSource, ReplayStep, TransitionEngine } from "@/lib/api";
 import { can, useRole } from "@/lib/rbac";
@@ -54,12 +54,11 @@ function Simulation() {
   const savedRuns = useSavedSimulations();
   const savedRun = useSavedSimulation(selectedSavedId);
   const replay = savedRun.data?.replay ?? replayQuery.data?.replay ?? null;
-  const selectedRun = savedRuns.data?.runs.find((run) => run.simulation_id === selectedSavedId);
   const episode = useMemo<ReplayStep[]>(() => replay?.steps ?? [], [replay]);
   // The replay always visualizes the frozen world-model topology, never the
   // customer live asset map. This keeps a simulation safe and reproducible.
-  const nodes = topology.data?.nodes ?? [];
-  const edges = topology.data?.edges ?? [];
+  const nodes: MapNode[] = topology.data?.nodes ?? [];
+  const edges: MapEdge[] = topology.data?.edges ?? [];
   const frame = episode.length ? episode[Math.min(step - 1, episode.length - 1)] : null;
   const traversedNodes = useMemo(
     () => episode.slice(0, step).map((item) => item.node_id),
@@ -73,7 +72,7 @@ function Simulation() {
       return { ...(node ?? { node_id: nodeId }), x: pathNodeIds.length === 1 ? 50 : 10 + (80 * index) / (pathNodeIds.length - 1), y: 50 };
     });
   }, [mapMode, nodes, pathNodeIds]);
-  const mapEdges = useMemo(() => mapMode === "topology" ? edges : pathNodeIds.slice(1).map((target, index) => ({ source: pathNodeIds[index], target, connection_type: "replay" })), [mapMode, edges, pathNodeIds]);
+  const mapEdges = useMemo(() => mapMode === "topology" ? edges : pathNodeIds.slice(1).map((target, index): MapEdge => ({ source: pathNodeIds[index] ?? target, target, connection_type: "replay" })), [mapMode, edges, pathNodeIds]);
   const validationError = episodes < 100 || episodes > 10000 ? "Episodes must be between 100 and 10,000." : seed < 0 ? "Seed cannot be negative." : null;
   const estimatedSeconds = Math.max(2, Math.ceil(episodes / 40));
 
@@ -238,14 +237,6 @@ function Simulation() {
                 </div>
               ))}
             </div>
-            {false && savedRun.data && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedSavedId(null); }}>
-                <button type="button" onClick={() => setSelectedSavedId(null)} className="fixed right-6 top-6 z-10 text-2xl text-white hover:text-white/70" aria-label="Close saved run">×</button>
-                <div className="max-h-[65vh] w-full max-w-xl overflow-y-auto rounded-lg border border-hairline bg-card p-4 shadow-2xl"><p className="eyebrow">Stored ranked paths</p>{selectedRun && <p className="mt-1 text-[11px] text-muted-foreground">{selectedRun.topology} · {percent(selectedRun.success_rate)} success · {selectedRun.unique_paths} paths</p>}<div className="mt-3 space-y-1.5 text-[12px]">
-                  {savedRun.data.paths.map((path) => <div key={path.rank} className="rounded bg-pearl p-3"><span className="mr-2 text-primary">#{path.rank}</span>{Array.isArray(path.path) ? path.path.join(" → ") : path.path}<span className="float-right text-muted-foreground">{path.count} runs · {percent(path.frequency)}</span></div>)}
-                </div></div>
-              </div>
-            )}
           </Panel>
         )}
 

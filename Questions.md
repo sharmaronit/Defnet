@@ -51,7 +51,9 @@ Our research code includes a GraphSAGE model that predicts the next compromise s
 
 ### Q4. Why can an analyst not simply sort by CVSS?
 
-**Suggested answer:** That is a useful baseline. Our hypothesis is that comparing modeled outcomes after each candidate patch provides additional context. We must demonstrate the improvement against the same CVSS baseline on the same scenarios.
+**Suggested answer:** CVSS is a useful baseline, and we measured against it (`reports/benchmark_patch_ranking.md`: three topologies, three seeds, 2,000 held-out simulated attacks per measurement). When the crown-jewel asset can be patched, a sensible admin who patches critical assets first by CVSS does as well as our ranking; we say so openly. The difference appears when the critical asset cannot be patched (legacy system, no vendor fix) and the fix has to be found on the path. With three patches, simulation ranking cut simulated attack success by 7.2 percentage points on the 20-node network (baseline 8.2%) against 3.0 for CVSS, and by 8.7 points on the 30-node network (baseline 8.7%) against 3.2. On the 10-node office network both methods tie at three patches.
+
+**Be precise if pressed:** the ground truth is our own rule-based simulator with a random attacker, so this shows the ranking finds path bottlenecks in the modeled network. It is not yet validated against real incidents or penetration-test findings.
 
 ### Q5. What is original about DefendNet?
 
@@ -165,7 +167,7 @@ The state features include compromise status, normalized CVSS, vulnerability cou
 
 ### Q30. How would you prove that the learned world model helps?
 
-**Suggested answer:** Compare the same scenarios using rule-based transitions and GNN transitions. Hold out topologies, vary seeds, and report transition quality, rollout errors, ranking quality, runtime, and calibration. Also compare against graph traversal and random-policy baselines. These are proposed experiments, not claimed results.
+**Suggested answer:** We ran the first part of that comparison. The patch benchmark (`reports/benchmark_patch_ranking.md`) ranks patches with rule-based transitions and with GNN transitions, and scores both on the same held-out episodes. The GNN's rankings match the rule-based ones in almost every cell; the largest gap is 8.7 vs 7.7 percentage points at k=3 on the 30-node network. That shows the learned model reproduces the simulator's decisions. It does not show the GNN is better than the simulator, because the simulator is the ground truth. Still open: held-out topologies, rollout error and calibration, and runtime comparison.
 
 ## 5. Reinforcement learning and attack paths
 

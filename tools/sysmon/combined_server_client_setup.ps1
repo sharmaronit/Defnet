@@ -12,8 +12,9 @@ param(
     [string]$TargetNode = 'node_05_app',
 
     [switch]$StartBackend,
-    [string]$BackendPython = 'd:/Ronit Sharma/vs code/ML Models/.conda/python.exe',
-    [string]$BackendWorkingDir = 'D:/dehradun/web',
+    # Defaults resolve inside this project (see below).
+    [string]$BackendPython = '',
+    [string]$BackendWorkingDir = '',
     [int]$BackendPort = 8010,
 
     [string]$OutputDir = '',
@@ -42,10 +43,13 @@ function Normalize-ServerBaseUrl {
     return $value.TrimEnd('/')
 }
 
-function New-ApiKeyValue {
-    $bytes = New-Object byte[] 32
-    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-    return [Convert]::ToBase64String($bytes)
+. (Join-Path $PSScriptRoot '..\load_secrets.ps1')
+$projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+if ([string]::IsNullOrWhiteSpace($BackendPython)) {
+    $BackendPython = Join-Path $projectRoot '.runtime-python310\python.exe'
+}
+if ([string]::IsNullOrWhiteSpace($BackendWorkingDir)) {
+    $BackendWorkingDir = Join-Path $projectRoot 'web'
 }
 
 if ($Role -eq 'client') {
@@ -61,13 +65,9 @@ if ($Role -eq 'client') {
 
 $serverBase = Normalize-ServerBaseUrl -Url $PublicServerBaseUrl
 $ingestUrl = "$serverBase/api/telemetry/ingest"
-if ([string]::IsNullOrWhiteSpace($ApiKey)) {
-    $ApiKey = New-ApiKeyValue
-    Write-Stage 'Generated new API key for telemetry ingest.'
-}
-
-$env:DEFENDNET_TELEMETRY_INGEST_API_KEY = $ApiKey
-Write-Stage 'Applied DEFENDNET_TELEMETRY_INGEST_API_KEY to current PowerShell process.'
+$secretValues = Import-DefendNetSecrets -ProjectRoot $projectRoot
+$ApiKey = Resolve-DefendNetIngestKey -Secrets $secretValues -Requested $ApiKey
+Write-Stage 'Loaded API keys from .defendnet-secrets.cmd into this PowerShell process.'
 
 if ($StartBackend) {
     Write-Stage "Starting backend on 0.0.0.0:$BackendPort"
@@ -133,7 +133,7 @@ Write-Host 'DefendNet Multi-Laptop Setup Summary'
 Write-Host '========================================='
 Write-Host "Server Base URL : $serverBase"
 Write-Host "Ingest URL      : $ingestUrl"
-Write-Host "API Key         : $ApiKey"
+Write-Host "API Key         : embedded in the client bundle (not shown)"
 Write-Host "Bundle Path     : $($bundle.FullName)"
 Write-Host ''
 Write-Host 'Next on each target laptop:'

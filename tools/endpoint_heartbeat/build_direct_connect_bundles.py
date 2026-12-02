@@ -68,7 +68,7 @@ def build_server(ingest_key: str, endpoint_id: str) -> Path:
         "@echo off\r\n"
         "title DefendNet Server Laptop Connection\r\n"
         "echo Registering this server laptop with DefendNet...\r\n"
-        f'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0windows_heartbeat_agent.ps1" -ApiUrl "http://127.0.0.1:8011" -ApiKey "{ingest_key}" -EndpointId "{endpoint_id}"\r\n'
+        f'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0windows_heartbeat_agent.ps1" -ApiUrl "http://127.0.0.1:8010" -ApiKey "{ingest_key}" -EndpointId "{endpoint_id}"\r\n'
         "echo.\r\n"
         "echo The DefendNet server-laptop connection stopped.\r\n"
         "pause\r\n",
@@ -126,11 +126,11 @@ def build_judges_virus_demo(server_url: str, ingest_key: str) -> Path:
 
 
 def build_macos(server_url: str, ingest_key: str, endpoint_id: str) -> Path:
-    bundle_dir = OUTPUT_ROOT / "DefendNet-Mac-Connect-8011"
+    bundle_dir = OUTPUT_ROOT / "DefendNet-Mac-Connect"
     bundle_dir.mkdir(parents=True, exist_ok=True)
     agent = bundle_dir / "macos_heartbeat_agent.sh"
     shutil.copy2(SCRIPT_DIR / "macos_heartbeat_agent.sh", agent)
-    launcher = bundle_dir / "Connect-Mac-8011.command"
+    launcher = bundle_dir / "Connect-Mac.command"
     launcher.write_text(
         "#!/bin/zsh\n"
         'SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"\n'
@@ -141,7 +141,33 @@ def build_macos(server_url: str, ingest_key: str, endpoint_id: str) -> Path:
         encoding="utf-8",
         newline="\n",
     )
-    zip_path = OUTPUT_ROOT / "DefendNet-Mac-Connect-8011.zip"
+    zip_path = OUTPUT_ROOT / "DefendNet-Mac-Connect.zip"
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
+        add_zip_file(archive, launcher, launcher.name, True)
+        add_zip_file(archive, agent, agent.name, True)
+    return zip_path
+
+
+def build_macos_demo(server_url: str, ingest_key: str) -> Path:
+    """Mac counterpart of the judges demo: one safe, labelled detection, then exit."""
+    bundle_dir = OUTPUT_ROOT / "DefendNet-Mac-Judges-Demo"
+    bundle_dir.mkdir(parents=True, exist_ok=True)
+    agent = bundle_dir / "macos_heartbeat_agent.sh"
+    shutil.copy2(SCRIPT_DIR / "macos_heartbeat_agent.sh", agent)
+    launcher = bundle_dir / "Run-Mac-Demo-Detection.command"
+    launcher.write_text(
+        "#!/bin/zsh\n"
+        'SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"\n'
+        f"export DEFENDNET_API_URL='{server_url}'\n"
+        f"export DEFENDNET_INGEST_API_KEY='{ingest_key}'\n"
+        "export DEFENDNET_ENDPOINT_ID='mac-virus-demo'\n"
+        "export DEFENDNET_EMIT_SIMULATED_DETECTION=1\n"
+        '/bin/zsh "$SCRIPT_DIR/macos_heartbeat_agent.sh"\n'
+        'read -r "?Press Return to close."\n',
+        encoding="utf-8",
+        newline="\n",
+    )
+    zip_path = OUTPUT_ROOT / "DefendNet-Mac-Judges-Demo.zip"
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
         add_zip_file(archive, launcher, launcher.name, True)
         add_zip_file(archive, agent, agent.name, True)
@@ -162,6 +188,8 @@ def main() -> int:
     mac_zip = build_macos(args.server_url.rstrip("/"), ingest_key, args.mac_name)
     server_zip = build_server(ingest_key, args.server_name)
     judges_zip = build_judges_virus_demo(args.server_url.rstrip("/"), ingest_key)
+    mac_demo_zip = build_macos_demo(args.server_url.rstrip("/"), ingest_key)
+    print(f"Created {mac_demo_zip}")
     print(f"Created {windows_zip}")
     print(f"Created {mac_zip}")
     print(f"Created {server_zip}")

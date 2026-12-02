@@ -92,6 +92,11 @@ Python, PyTorch, PyTorch Geometric, Stable-Baselines3, Gymnasium, PettingZoo, Ne
 
 ## Value for Security Teams
 
+**Measured result (simulation benchmark, `reports/benchmark_patch_ranking.md`)**
+
+- When the critical asset itself cannot be patched, three simulation-ranked patches cut simulated attack success by 7.2 points on a 20-node network (CVSS order: 3.0) and by 8.7 points on a 30-node network (CVSS order: 3.2).
+- Three topologies, three seeds, 2,000 held-out simulated attacks per measurement. Ground truth is the project's own simulator; validation on real incidents is future work.
+
 **For analysts**
 
 - One prioritized patch queue replaces scattered CVE lists and disconnected alerts.

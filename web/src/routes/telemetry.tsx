@@ -30,8 +30,8 @@ export const Route = createFileRoute("/telemetry")({
 
 function eventEvidence(event: TelemetryEvent) {
   const raw = event.raw ?? {};
-  const threat = typeof raw.threat_name === "string" ? raw.threat_name : null;
-  const path = typeof raw.path === "string" ? raw.path : null;
+  const threat = typeof raw["threat_name"] === "string" ? raw["threat_name"] : null;
+  const path = typeof raw["path"] === "string" ? raw["path"] : null;
   if (threat && path) return `${threat} · ${path}`;
   if (threat) return threat;
   if (path) return path;
@@ -214,7 +214,9 @@ function Telemetry() {
               const actionPending =
                 endpoint.latest_command &&
                 ["pending", "delivered"].includes(endpoint.latest_command.status);
-              const responseCapable = endpoint.metadata.response_capable === true;
+              // Same rule as the backend: only agents that declare themselves
+              // heartbeat-only (response_capable=false) cannot be contained.
+              const responseCapable = endpoint.metadata["response_capable"] !== false;
               return (
                 <div key={endpoint.endpoint_id} className={`rounded-lg border p-4 ${endpoint.security_state === "critical" ? "border-primary bg-primary/5" : endpoint.security_state === "compromised" || endpoint.security_state === "affected" ? "border-destructive bg-destructive/5" : endpoint.security_state === "warning" ? "border-warning bg-warning/5" : "border-hairline"}`}>
                   <div className="flex items-start justify-between gap-3">

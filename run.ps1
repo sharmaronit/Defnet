@@ -40,11 +40,7 @@ function Test-BackendHealth {
 
 function Read-SecretFile {
     if (-not (Test-Path -LiteralPath $SecretsFile)) {
-        $ingest = ([guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N"))
-        $response = ([guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N"))
-        @("set DEFENDNET_TELEMETRY_INGEST_API_KEY=$ingest", "set DEFENDNET_RESPONSE_API_KEY=$response") |
-            Set-Content -LiteralPath $SecretsFile -Encoding ascii
-        Write-Host "[OK] Generated local API credentials" -ForegroundColor Green
+        & (Join-Path $ProjectRoot "tools\rotate_keys.ps1")
     }
 
     foreach ($line in Get-Content -LiteralPath $SecretsFile) {

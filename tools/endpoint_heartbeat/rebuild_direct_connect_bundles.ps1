@@ -27,7 +27,7 @@ if (-not $serverIp) {
 }
 
 Write-Host "Detected DefendNet server address: $serverIp" -ForegroundColor Cyan
-& $pythonPath $builderPath --server-url "http://${serverIp}:8011"
+& $pythonPath $builderPath --server-url "http://${serverIp}:8010"
 if ($LASTEXITCODE -ne 0) {
     throw "Bundle builder exited with code $LASTEXITCODE"
 }

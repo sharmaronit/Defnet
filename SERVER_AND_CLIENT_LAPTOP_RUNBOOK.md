@@ -20,8 +20,19 @@ Do not use the older `8000` examples found in legacy files. The active React dev
 | --- | --- | --- |
 | Server laptop | Windows, Node.js 18+, Python runtime, DefendNet repository | Runs the API and dashboard |
 | Windows client laptop | Windows PowerShell 5.1+ | Sends heartbeats and optional Defender/telemetry evidence |
-| macOS client laptop | macOS with Terminal and `curl` | Sends heartbeats |
-| Optional Sysmon client | Windows local administrator rights | Sends persistent Sysmon telemetry |
+| macOS client laptop | macOS with Terminal and `curl` | Sends heartbeats only (plus an optional safe demo detection) |
+| Optional Sysmon client | Windows local administrator rights | Sends persistent Sysmon telemetry and **is the only agent that can be quarantined** |
+
+What each agent can do:
+
+| Agent | Online status | Detections | Quarantine/restore |
+|---|---|---|---|
+| Sysmon forwarder (`tools/sysmon`, section 10) | Yes | Sysmon process/network events and Defender alerts | **Yes** (Windows Firewall rules on the protected ports) |
+| `windows_live_endpoint_agent.ps1` (section 6) | Yes | Defender alerts; optional safe demo detection | No |
+| `windows_heartbeat_agent.ps1` (section 5) | Yes | No | No |
+| macOS agents (section 8) | Yes | Optional safe demo detection only | No |
+
+Heartbeat-only agents report `response_capable=false`. The dashboard hides the quarantine button for them and the API rejects commands for them with `409`, so a command never gets stuck pending.
 
 All devices must join the same trusted Wi-Fi, Ethernet LAN, or hotspot. For a quick live demonstration, make the server laptop the Wi-Fi hotspot and connect the other laptops to it.
 
@@ -69,19 +80,20 @@ The server decides the caller's role from the key it presents, not from the role
 
 There is no localhost exception: if no response key is set, response actions return 503 even from the server itself. `run.ps1` generates and loads the keys automatically.
 
-Create new keys for a new deployment. Keep them private and never paste them into slides, source code, or public chat.
+Create new keys for a new deployment. Keep them private and never paste them into slides, source code, or public chat. The script writes three 256-bit random keys (ingest, architect, analyst) and never prints them:
 
 ```powershell
 cd D:\DefendNet
-
-$telemetryKey = -join ((48..57) + (97..102) | Get-Random -Count 48 | ForEach-Object { [char]$_ })
-$responseKey = -join ((48..57) + (97..102) | Get-Random -Count 48 | ForEach-Object { [char]$_ })
-
-@(
-  "set DEFENDNET_TELEMETRY_INGEST_API_KEY=$telemetryKey"
-  "set DEFENDNET_RESPONSE_API_KEY=$responseKey"
-) | Set-Content -Encoding ascii .defendnet-secrets.cmd
+.\tools\rotate_keys.ps1          # first time
+.\tools\rotate_keys.ps1 -Force   # replace existing keys
 ```
+
+After rotating keys:
+
+1. Restart the backend (`run.ps1`), because it reads the response keys at startup.
+2. Rebuild the client bundles (section 9 and section 10) and hand them out again. Every agent still using an old key gets `401`.
+
+All setup scripts that start a backend (`run.ps1`, `combined_server_client_setup.ps1`, `setup_internet_access.ps1`) load this same file, so the backend, the dashboard and the bundles always use the same keys.
 
 Load those keys into the **current PowerShell window** before starting the backend:
 
@@ -288,7 +300,11 @@ Invoke-RestMethod 'http://127.0.0.1:8010/api/telemetry/status?topology=enterpris
 
 ## 8. macOS client heartbeat agent
 
-Copy `tools/endpoint_heartbeat/macos_heartbeat_agent.sh` to the Mac. In Terminal:
+The Mac agent reports the Mac as a connected endpoint. It does **not** collect security telemetry and it **cannot** be quarantined, so present it as "connected endpoint", not as a protected one. Use a Windows laptop with the Sysmon forwarder to show detection and containment.
+
+The easiest route is the prebuilt bundle (section 9): `DefendNet-Mac-Connect.zip` keeps the Mac connected, and `DefendNet-Mac-Judges-Demo.zip` sends one clearly labelled, harmless demo detection and exits. After unzipping, macOS may block the `.command` file the first time: right-click it, choose **Open**, then confirm.
+
+To run it by hand, copy `tools/endpoint_heartbeat/macos_heartbeat_agent.sh` to the Mac. In Terminal:
 
 ```bash
 chmod +x macos_heartbeat_agent.sh
@@ -299,7 +315,9 @@ export DEFENDNET_TOPOLOGY='enterprise_20n'
 ./macos_heartbeat_agent.sh
 ```
 
-Keep the terminal open. Stop it with `Ctrl+C`.
+Keep the terminal open. Stop it with `Ctrl+C`. Add `export DEFENDNET_EMIT_SIMULATED_DETECTION=1` before starting it to send one safe demo detection instead.
+
+`macos_connect_agent.sh` is an interactive alternative: it asks for the server URL (unless `DEFENDNET_API_URL` is set) and the telemetry key, so nothing is stored in the file.
 
 ---
 
@@ -314,11 +332,21 @@ cd D:\DefendNet
 .\tools\endpoint_heartbeat\rebuild_direct_connect_bundles.ps1
 ```
 
+The script detects the server laptop's current LAN IP and uses port 8010. **Run it on the demo network itself** (for example after turning on the hotspot): if the IP changes, the bundles point at the wrong address. Rerun it after every key rotation.
+
 The output appears here:
 
 ```text
 D:\DefendNet\tools\endpoint_heartbeat\dist\
 ```
+
+| Bundle | For | Does |
+|---|---|---|
+| `DefendNet-Windows-Connect.zip` | Windows client | Heartbeat only |
+| `DefendNet-Judges-Virus-Demo.zip` | Windows client | Sends one safe demo detection as `virus-laptop` |
+| `DefendNet-Mac-Connect.zip` | Mac | Heartbeat only |
+| `DefendNet-Mac-Judges-Demo.zip` | Mac | Sends one safe demo detection as `mac-virus-demo` |
+| `DefendNet-Server-Laptop-Connect.zip` | Server laptop | Registers the server laptop itself |
 
 Transfer the appropriate ZIP file privately, extract it, and run its launcher.
 
@@ -397,9 +425,14 @@ Test-NetConnection SERVER_IP -Port 8010
 
 ### API returns `401 Unauthorized`
 
-- The telemetry key is missing, incorrect, or was not loaded before the backend started.
-- Restart the backend after loading `DEFENDNET_TELEMETRY_INGEST_API_KEY`.
+- The telemetry key is missing or out of date. After `rotate_keys.ps1`, every old bundle and installed agent is rejected: rebuild the bundles and reinstall them.
+- The backend always uses the ingest key in `.defendnet-secrets.cmd` when that file exists, even if an environment variable says otherwise.
 - Make sure the client sends the key in the command shown in this guide.
+
+### Quarantine returns `409`
+
+- The endpoint runs a heartbeat-only agent (Mac, Windows heartbeat or Defender polling). Only the Sysmon forwarder can apply quarantine.
+- Or a previous command for that endpoint is still pending; wait for the agent to acknowledge it.
 
 ### Client appears offline
 

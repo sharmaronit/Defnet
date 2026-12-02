@@ -134,7 +134,7 @@ npm run dev
 ```
 
 This starts **both**:
-- **FastAPI backend** at `http://127.0.0.1:8000`
+- **FastAPI backend** at `http://127.0.0.1:8010`
 - **Vite frontend** at `http://localhost:5173`
 
 The Vite dev server proxies all `/api` requests to the backend automatically.
@@ -145,7 +145,7 @@ The Vite dev server proxies all `/api` requests to the backend automatically.
 |---|---|
 | `npm run dev` | Backend + Frontend together |
 | `npm run dev:frontend` | Vite dev server only (port 5173) |
-| `npm run dev:backend` | FastAPI backend only (port 8000) |
+| `npm run dev:backend` | FastAPI backend only (port 8010) |
 | `npm run smoke:backend` | Quick backend health check |
 | `npm run build` | Production build → `web/dist/` |
 
@@ -266,10 +266,10 @@ Get-Process streamlit | Stop-Process -Force
 streamlit run demo/app.py --server.port 8502
 ```
 
-### Web backend port 8000 already in use
+### Web backend port 8010 already in use
 ```powershell
 # Find and kill the process
-Get-NetTCPConnection -LocalPort 8000 -State Listen |
+Get-NetTCPConnection -LocalPort 8010 -State Listen |
   Select-Object -ExpandProperty OwningProcess |
   ForEach-Object { Stop-Process -Id $_ -Force }
 ```
