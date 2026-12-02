@@ -302,7 +302,7 @@ export function TrendLine({ points, color = "var(--chart-2)", height = 180 }: { 
 
 // ------------------------------------------------------ horizontal bars
 
-export type Bar = { label: string; value: number; display: string; note?: string };
+export type Bar = { label: string; value: number; display: string; note?: string; color?: string };
 
 /** Single-series horizontal bars, value at the tip. */
 export function HBars({ bars, color = "var(--chart-1)", max }: { bars: Bar[]; color?: string; max?: number }) {
@@ -313,7 +313,7 @@ export function HBars({ bars, color = "var(--chart-1)", max }: { bars: Bar[]; co
         <li key={b.label} className="grid grid-cols-[minmax(100px,180px)_1fr] items-center gap-3 text-[13px]" title={`${b.label}: ${b.display}${b.note ? `, ${b.note}` : ""}`}>
           <span className="truncate text-foreground">{b.label}</span>
           <span className="flex items-center gap-2">
-            <span className="h-3.5 min-w-[3px] rounded-r-[4px]" style={{ width: `${(b.value / top) * 82}%`, backgroundColor: color }} />
+            <span className="h-3.5 min-w-[3px] rounded-r-[4px]" style={{ width: `${(b.value / top) * 82}%`, backgroundColor: b.color ?? color }} />
             <span className="whitespace-nowrap tabular text-muted-foreground">
               <span className="font-medium text-foreground">{b.display}</span>
               {b.note ? ` ${b.note}` : ""}

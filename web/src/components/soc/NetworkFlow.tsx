@@ -36,6 +36,20 @@ function iconFor(node: FlowNode): LucideIcon {
   return ICONS.find(([re]) => re.test(key))?.[1] ?? Box;
 }
 
+/** CVSS severity bands on one rose ramp (validated as an ordinal scale). */
+export const SEVERITY = [
+  { key: "none", label: "No CVE", min: -1, fill: "var(--chart-neutral)", ink: "#ffffff" },
+  { key: "low", label: "Low (under 4)", min: 0.1, fill: "#fb9aa9", ink: "#0a0a0a" },
+  { key: "medium", label: "Medium (4 to 6.9)", min: 4, fill: "#f05d76", ink: "#0a0a0a" },
+  { key: "high", label: "High (7 to 8.9)", min: 7, fill: "#e11d48", ink: "#ffffff" },
+  { key: "critical", label: "Critical (9 and up)", min: 9, fill: "#9f1239", ink: "#ffffff" },
+] as const;
+export function severityOf(cvss: number | undefined | null) {
+  const v = cvss ?? 0;
+  if (v <= 0) return SEVERITY[0];
+  return [...SEVERITY].reverse().find((sv) => v >= sv.min) ?? SEVERITY[1];
+}
+
 const COL_W = 210;
 const CARD_W = 168;
 const CARD_H = 50;
@@ -170,6 +184,8 @@ export function NetworkFlow({
   rootIds,
   columnTitles,
   legend = true,
+  severity = false,
+  highlight,
 }: {
   nodes: FlowNode[];
   edges: FlowEdge[];
@@ -184,6 +200,10 @@ export function NetworkFlow({
   /** Override the column headings, left to right. */
   columnTitles?: string[] | undefined;
   legend?: boolean;
+  /** Show a CVSS severity badge on each node. */
+  severity?: boolean;
+  /** When set, only these nodes stay at full strength (search / filters). */
+  highlight?: Set<string> | null | undefined;
 }) {
   const [hover, setHover] = useState<string | null>(null);
   const { placed, columns, width, height, lastCol, hasJewels } = useMemo(
@@ -193,7 +213,8 @@ export function NetworkFlow({
   const shownRoute = route.slice(0, routeProgress ?? route.length);
   const routePairs = new Set(shownRoute.slice(1).map((t, i) => `${shownRoute[i]}||${t}`));
   const maxTraffic = Math.max(0.0001, ...Object.values(edgeTraffic ?? {}));
-  const focus = hover ?? selected ?? null;
+  // Hover traces links; a selected node is only outlined, so the graph never looks washed out.
+  const focus = hover ?? null;
 
   if (nodes.length === 0) return null;
 
@@ -269,7 +290,9 @@ export function NetworkFlow({
           if (routePairs.has(key)) return null;
           const traffic = edgeTraffic?.[key] ?? 0;
           const touched = focus != null && (e.source === focus || e.target === focus);
-          const dim = focus != null && !touched;
+          const dim =
+            (focus != null && !touched) ||
+            (highlight != null && !(highlight.has(e.source) && highlight.has(e.target)));
           return (
             <path
               key={key}
@@ -305,14 +328,16 @@ export function NetworkFlow({
           const step = shownRoute.indexOf(n.node_id) + 1;
           const onRoute = step > 0;
           const Icon = iconFor(n);
+          const sev = severityOf(n.max_cvss);
           const dim =
-            focus != null &&
-            focus !== n.node_id &&
-            !drawn.some(
-              ({ e }) =>
-                (e.source === focus && e.target === n.node_id) ||
-                (e.target === focus && e.source === n.node_id),
-            );
+            (highlight != null && !highlight.has(n.node_id)) ||
+            (focus != null &&
+              focus !== n.node_id &&
+              !drawn.some(
+                ({ e }) =>
+                  (e.source === focus && e.target === n.node_id) ||
+                  (e.target === focus && e.source === n.node_id),
+              ));
           const isSel = selected === n.node_id;
           const live =
             n.security_state === "compromised" || n.security_state === "affected"
@@ -384,7 +409,7 @@ export function NetworkFlow({
                 {(n.node_type ?? "asset").length > 16
                   ? `${(n.node_type ?? "").slice(0, 15)}…`
                   : (n.node_type ?? "asset")}
-                {n.max_cvss != null ? `, CVSS ${n.max_cvss.toFixed(1)}` : ""}
+                {!severity && n.max_cvss != null ? `, CVSS ${n.max_cvss.toFixed(1)}` : ""}
               </text>
               {n.is_entry_point && !onRoute && (
                 <LogIn
@@ -417,6 +442,20 @@ export function NetworkFlow({
                   stroke="var(--card)"
                   strokeWidth={2}
                 />
+              )}
+              {severity && !live && (
+                <g transform={`translate(${CARD_W - 38} ${CARD_H - 20})`}>
+                  <rect width={30} height={14} rx={4} fill={sev.fill} />
+                  <text
+                    x={15}
+                    y={10.5}
+                    textAnchor="middle"
+                    fill={sev.ink}
+                    className="text-[10px] font-semibold"
+                  >
+                    {(n.max_cvss ?? 0) > 0 ? (n.max_cvss ?? 0).toFixed(1) : "–"}
+                  </text>
+                </g>
               )}
               {onRoute && (
                 <g transform="translate(-8 -8)">
@@ -485,6 +524,21 @@ export function NetworkFlow({
           <span className="flex items-center gap-1.5">
             <Crosshair className="h-3.5 w-3.5" /> Crown jewel
           </span>
+          {severity && (
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              Highest CVSS:
+              {SEVERITY.slice(1).map((sv) => (
+                <span key={sv.key} className="flex items-center gap-1">
+                  <i
+                    className="inline-block h-2.5 w-4 rounded-sm"
+                    style={{ backgroundColor: sv.fill }}
+                    aria-hidden="true"
+                  />
+                  {sv.label}
+                </span>
+              ))}
+            </span>
+          )}
           {onSelect && <span className="ml-auto">Hover to trace links, click to inspect</span>}
         </div>
       )}
