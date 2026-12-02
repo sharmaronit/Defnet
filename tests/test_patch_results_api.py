@@ -46,6 +46,23 @@ class PatchResultsApiTests(unittest.TestCase):
         again = {r["node_id"] for r in self._get("small_office_10n")["results"]}
         self.assertEqual(again, small)
 
+    def test_whatif_curves_share_baseline_and_never_increase(self):
+        server.cache["patch_whatif"] = {}
+        response = self.client.get("/api/patch-whatif", params={"topology": "small_office_10n", "n_episodes": 60})
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        sim = body["curves"]["simulation"]
+        cvss = body["curves"]["cvss"]
+        self.assertEqual(sim[0]["k"], 0)
+        self.assertEqual(sim[0]["success_rate"], cvss[0]["success_rate"])
+        for curve in (sim, cvss):
+            ks = [p["k"] for p in curve]
+            self.assertEqual(ks, sorted(ks))
+            # Removing CVEs changes the attacker's choices, so the curve is not
+            # strictly monotone, but patching never beats the unpatched baseline.
+            rates = [p["success_rate"] for p in curve]
+            self.assertTrue(all(r <= rates[0] + 1e-9 for r in rates), rates)
+
     def test_benchmark_summary(self):
         response = self.client.get("/api/benchmark")
         if response.status_code == 404:

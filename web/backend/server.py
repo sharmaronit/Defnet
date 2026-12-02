@@ -68,7 +68,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from src.analysis.data_provider import ProviderContext, build_data_provider
 from src.analysis.cost_optimizer import rank_cost_aware_patches
 from src.analysis.explainability import build_explanation_cards
-from src.analysis.patch_optimizer import compute_patch_impact, save_results
+from src.analysis.patch_optimizer import compute_patch_impact, evaluate_patch_orders, save_results
 from src.simulator.transition_model import (
     TRANSITION_ENGINES,
     gnn_checkpoint_available,
@@ -2499,6 +2499,60 @@ def patch_results(
         "transition_engine": transition_engine,
         "mode": mode,
     }
+
+
+WHATIF_KS = [1, 2, 3, 4, 5, 6]
+
+
+@app.get("/api/patch-whatif")
+def patch_whatif(
+    topology: str = Query(default="enterprise_20n"),
+    transition_engine: Literal["rule_based", "gnn"] = Query(default="rule_based"),
+    n_episodes: int = Query(default=100, ge=50, le=1000),
+) -> dict:
+    """Attack success when the top-k patches are applied together, in simulation
+    order and in CVSS order. Measured on paired episodes, so overlap counts."""
+    topology_path = _resolve_topology(topology)
+    transition_engine = _require_engine(transition_engine)
+    key = (topology, transition_engine, n_episodes)
+    store = cache.setdefault("patch_whatif", {})
+    if key in store:
+        return store[key]
+    ranked = patch_results(
+        topology=topology,
+        data_source="simulation",
+        telemetry_weight=0.4,
+        n_baseline=200,
+        n_eval_per_patch=50,
+        refresh=False,
+        mode="reality",
+        transition_engine=transition_engine,
+    )["results"]
+    by = lambda field: [  # noqa: E731
+        (r["node_id"], r["cve_id"]) for r in sorted(ranked, key=lambda r: r.get(field) or 10**6)
+    ]
+    agent_path = PROJECT_ROOT / AGENT_PATH
+    measured = evaluate_patch_orders(
+        topology_path=str(PROJECT_ROOT / topology_path),
+        cve_path=str(PROJECT_ROOT / CVE_PATH),
+        orders={"simulation": by("simulation_rank"), "cvss": by("cvss_rank")},
+        ks=WHATIF_KS,
+        n_episodes=n_episodes,
+        seed=42,
+        agent_path=str(agent_path) if agent_path.exists() else None,
+        transition_engine=transition_engine,
+    )
+    payload = {
+        "topology": topology,
+        "transition_engine": transition_engine,
+        **measured,
+        "orders": {
+            "simulation": [list(p) for p in by("simulation_rank")[: max(WHATIF_KS)]],
+            "cvss": [list(p) for p in by("cvss_rank")[: max(WHATIF_KS)]],
+        },
+    }
+    store[key] = payload
+    return payload
 
 
 BENCHMARK_REPORT_PATH = "reports/benchmark_patch_ranking.json"

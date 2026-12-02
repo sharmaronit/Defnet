@@ -486,6 +486,24 @@ export async function fetchPatchResults(
   return res.json();
 }
 
+export type WhatIfPoint = { k: number; success_rate: number };
+export type PatchWhatIf = {
+  topology: string;
+  transition_engine: TransitionEngine;
+  n_episodes: number;
+  policy_engine: string;
+  curves: { simulation: WhatIfPoint[]; cvss: WhatIfPoint[] };
+  orders: { simulation: [string, string][]; cvss: [string, string][] };
+};
+
+/** Attack success after applying the top-k patches together (measured, overlap included). */
+export async function fetchPatchWhatIf(topology: string, transition_engine: TransitionEngine = "rule_based"): Promise<PatchWhatIf> {
+  const params = new URLSearchParams({ topology, transition_engine });
+  const res = await fetch(`${API_BASE}/patch-whatif?${params}`);
+  if (!res.ok) throw new Error(await errorMessage(res, "What-if estimate failed"));
+  return res.json();
+}
+
 export type BenchmarkSummaryRow = {
   scenario: "all_patchable" | "critical_unpatchable";
   topology: string;

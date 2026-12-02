@@ -274,6 +274,15 @@ export function usePatchOptimize() {
   });
 }
 
+export function usePatchWhatIf(topology: string, engine: api.TransitionEngine = "rule_based") {
+  return useQuery({
+    queryKey: ["patch-whatif", topology, engine],
+    queryFn: () => api.fetchPatchWhatIf(topology, engine),
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
 export function useBenchmark() {
   return useQuery({
     queryKey: ["benchmark"],

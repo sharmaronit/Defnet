@@ -105,7 +105,9 @@ export function StatTile({
       </div>
       <div className="flex items-end justify-between gap-3">
         <p className="text-[30px] font-semibold leading-none">{value}</p>
-        {trend && trend.length > 1 && <Sparkline data={trend} color={accent} label={trendLabel ?? label} />}
+        {trend && trend.length > 1 && (
+          <Sparkline data={trend} color={accent} label={trendLabel ?? label} />
+        )}
       </div>
       {note && <p className="text-[12px] text-muted-foreground">{note}</p>}
     </div>
@@ -118,7 +120,10 @@ function Sparkline({ data, color, label }: { data: number[]; color: string; labe
   const max = Math.max(...data);
   const min = Math.min(...data);
   const span = max - min || 1;
-  const pts = data.map((v, i) => [(i / (data.length - 1)) * (w - 6) + 3, h - 4 - ((v - min) / span) * (h - 8)] as const);
+  const pts = data.map(
+    (v, i) =>
+      [(i / (data.length - 1)) * (w - 6) + 3, h - 4 - ((v - min) / span) * (h - 8)] as const,
+  );
   const last = pts[pts.length - 1]!;
   return (
     <svg width={w} height={h} role="img" aria-label={`${label}, last ${data.length} runs`}>
@@ -149,7 +154,13 @@ export function Donut({ slices, centerLabel }: { slices: Slice[]; centerLabel: s
   const focus = active != null ? slices[active] : slices[0];
   return (
     <div className="flex flex-wrap items-center gap-6">
-      <svg width={170} height={170} viewBox="0 0 170 170" role="img" aria-label={`${centerLabel} breakdown`}>
+      <svg
+        width={170}
+        height={170}
+        viewBox="0 0 170 170"
+        role="img"
+        aria-label={`${centerLabel} breakdown`}
+      >
         <g transform="rotate(-90 85 85)">
           {slices.map((s, i) => {
             const len = (s.value / total) * c;
@@ -176,7 +187,12 @@ export function Donut({ slices, centerLabel }: { slices: Slice[]; centerLabel: s
             return el;
           })}
         </g>
-        <text x={85} y={82} textAnchor="middle" className="fill-foreground text-[24px] font-semibold">
+        <text
+          x={85}
+          y={82}
+          textAnchor="middle"
+          className="fill-foreground text-[24px] font-semibold"
+        >
           {focus ? `${((focus.value / total) * 100).toFixed(1)}%` : ""}
         </text>
         <text x={85} y={102} textAnchor="middle" className="fill-muted-foreground text-[11px]">
@@ -191,7 +207,11 @@ export function Donut({ slices, centerLabel }: { slices: Slice[]; centerLabel: s
             onMouseEnter={() => setActive(i)}
             onMouseLeave={() => setActive(null)}
           >
-            <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: s.color }} aria-hidden="true" />
+            <span
+              className="mt-1 h-2.5 w-2.5 shrink-0 rounded-sm"
+              style={{ backgroundColor: s.color }}
+              aria-hidden="true"
+            />
             <span className="flex-1">
               <span className="block text-foreground">{s.label}</span>
               {s.note && <span className="block text-[12px] text-muted-foreground">{s.note}</span>}
@@ -209,7 +229,15 @@ export function Donut({ slices, centerLabel }: { slices: Slice[]; centerLabel: s
 export type TrendPoint = { label: string; value: number; detail?: string };
 
 /** One series over time, 0..1 values shown as percentages. */
-export function TrendLine({ points, color = "var(--chart-2)", height = 180 }: { points: TrendPoint[]; color?: string; height?: number }) {
+export function TrendLine({
+  points,
+  color = "var(--chart-2)",
+  height = 180,
+}: {
+  points: TrendPoint[];
+  color?: string;
+  height?: number;
+}) {
   const [hover, setHover] = useState<number | null>(null);
   const ref = useRef<SVGSVGElement>(null);
   const gid = useId();
@@ -220,10 +248,12 @@ export function TrendLine({ points, color = "var(--chart-2)", height = 180 }: { 
   const padB = 26;
   const max = useMemo(() => {
     const m = Math.max(0.05, ...points.map((p) => p.value));
-    return Math.ceil((m * 100) / 5) * 5 / 100;
+    return (Math.ceil((m * 100) / 5) * 5) / 100;
   }, [points]);
   if (points.length === 0) return null;
-  const x = (i: number) => padL + (points.length === 1 ? (w - padL - padR) / 2 : (i / (points.length - 1)) * (w - padL - padR));
+  const x = (i: number) =>
+    padL +
+    (points.length === 1 ? (w - padL - padR) / 2 : (i / (points.length - 1)) * (w - padL - padR));
   const y = (v: number) => padT + (1 - v / max) * (height - padT - padB);
   const line = points.map((p, i) => `${i === 0 ? "M" : "L"} ${x(i)} ${y(p.value)}`).join(" ");
   const area = `${line} L ${x(points.length - 1)} ${y(0)} L ${x(0)} ${y(0)} Z`;
@@ -258,14 +288,33 @@ export function TrendLine({ points, color = "var(--chart-2)", height = 180 }: { 
         </defs>
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={padL} x2={w - padR} y1={y(t)} y2={y(t)} stroke="var(--chart-grid)" strokeWidth={1} />
-            <text x={padL - 8} y={y(t) + 4} textAnchor="end" className="fill-muted-foreground text-[11px] tabular">
+            <line
+              x1={padL}
+              x2={w - padR}
+              y1={y(t)}
+              y2={y(t)}
+              stroke="var(--chart-grid)"
+              strokeWidth={1}
+            />
+            <text
+              x={padL - 8}
+              y={y(t) + 4}
+              textAnchor="end"
+              className="fill-muted-foreground text-[11px] tabular"
+            >
               {Math.round(t * 100)}%
             </text>
           </g>
         ))}
         <path d={area} fill={`url(#${gid})`} />
-        <path d={line} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        <path
+          d={line}
+          fill="none"
+          stroke={color}
+          strokeWidth={2}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
         {points.map((p, i) => (
           <text
             key={i}
@@ -273,17 +322,38 @@ export function TrendLine({ points, color = "var(--chart-2)", height = 180 }: { 
             y={height - 8}
             textAnchor="middle"
             className="fill-muted-foreground text-[11px]"
-            opacity={i === 0 || i === points.length - 1 || (points.length > 2 && i === Math.floor((points.length - 1) / 2)) ? 1 : 0}
+            opacity={
+              i === 0 ||
+              i === points.length - 1 ||
+              (points.length > 2 && i === Math.floor((points.length - 1) / 2))
+                ? 1
+                : 0
+            }
           >
             {p.label}
           </text>
         ))}
         {hover != null && (
-          <line x1={x(hover)} x2={x(hover)} y1={padT} y2={height - padB} stroke="var(--chart-axis)" strokeWidth={1} />
+          <line
+            x1={x(hover)}
+            x2={x(hover)}
+            y1={padT}
+            y2={height - padB}
+            stroke="var(--chart-axis)"
+            strokeWidth={1}
+          />
         )}
         {points.map((p, i) =>
           i === points.length - 1 || i === hover ? (
-            <circle key={i} cx={x(i)} cy={y(p.value)} r={4.5} fill={color} stroke="var(--card)" strokeWidth={2} />
+            <circle
+              key={i}
+              cx={x(i)}
+              cy={y(p.value)}
+              r={4.5}
+              fill={color}
+              stroke="var(--card)"
+              strokeWidth={2}
+            />
           ) : null,
         )}
       </svg>
@@ -292,7 +362,9 @@ export function TrendLine({ points, color = "var(--chart-2)", height = 180 }: { 
           className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-md border border-border bg-card px-2.5 py-1.5 text-[12px] shadow-md"
           style={{ left: `${(x(hover) / w) * 100}%`, top: `${(y(hp.value) / height) * 100}%` }}
         >
-          <span className="block font-semibold">{(hp.value * 100).toFixed(1)}% reached a crown jewel</span>
+          <span className="block font-semibold">
+            {(hp.value * 100).toFixed(1)}% reached a crown jewel
+          </span>
           <span className="block text-muted-foreground">{hp.detail ?? hp.label}</span>
         </div>
       )}
@@ -305,15 +377,30 @@ export function TrendLine({ points, color = "var(--chart-2)", height = 180 }: { 
 export type Bar = { label: string; value: number; display: string; note?: string; color?: string };
 
 /** Single-series horizontal bars, value at the tip. */
-export function HBars({ bars, color = "var(--chart-1)", max }: { bars: Bar[]; color?: string; max?: number }) {
+export function HBars({
+  bars,
+  color = "var(--chart-1)",
+  max,
+}: {
+  bars: Bar[];
+  color?: string;
+  max?: number;
+}) {
   const top = max ?? Math.max(0.0001, ...bars.map((b) => b.value));
   return (
     <ul className="space-y-3.5">
       {bars.map((b) => (
-        <li key={b.label} className="grid grid-cols-[minmax(100px,180px)_1fr] items-center gap-3 text-[13px]" title={`${b.label}: ${b.display}${b.note ? `, ${b.note}` : ""}`}>
+        <li
+          key={b.label}
+          className="grid grid-cols-[minmax(100px,180px)_1fr] items-center gap-3 text-[13px]"
+          title={`${b.label}: ${b.display}${b.note ? `, ${b.note}` : ""}`}
+        >
           <span className="truncate text-foreground">{b.label}</span>
           <span className="flex items-center gap-2">
-            <span className="h-3.5 min-w-[3px] rounded-r-[4px]" style={{ width: `${(b.value / top) * 82}%`, backgroundColor: b.color ?? color }} />
+            <span
+              className="h-3.5 min-w-[3px] rounded-r-[4px]"
+              style={{ width: `${(b.value / top) * 82}%`, backgroundColor: b.color ?? color }}
+            />
             <span className="whitespace-nowrap tabular text-muted-foreground">
               <span className="font-medium text-foreground">{b.display}</span>
               {b.note ? ` ${b.note}` : ""}
@@ -322,5 +409,313 @@ export function HBars({ bars, color = "var(--chart-1)", max }: { bars: Bar[]; co
         </li>
       ))}
     </ul>
+  );
+}
+
+// ------------------------------------------------------------- scatter
+
+export type ScatterPoint = {
+  id: string;
+  x: number;
+  y: number;
+  label: string;
+  detail: string;
+  highlight?: boolean;
+};
+
+/** Impact (y) against effort (x). Top-left quadrant = quick wins. */
+export function Scatter({
+  points,
+  xLabel,
+  yLabel,
+  xUnit = "",
+  yUnit = "",
+  color = "var(--chart-1)",
+  quadrantLabel,
+  height = 280,
+}: {
+  points: ScatterPoint[];
+  xLabel: string;
+  yLabel: string;
+  xUnit?: string;
+  yUnit?: string;
+  color?: string;
+  quadrantLabel?: string;
+  height?: number;
+}) {
+  const [hover, setHover] = useState<string | null>(null);
+  const w = 500;
+  const padL = 44;
+  const padR = 20;
+  const padT = 14;
+  const padB = 40;
+  const xMax = Math.max(1, ...points.map((p) => p.x)) * 1.08;
+  const yMax = Math.max(1, ...points.map((p) => p.y)) * 1.1;
+  const x = (v: number) => padL + (v / xMax) * (w - padL - padR);
+  const y = (v: number) => padT + (1 - v / yMax) * (height - padT - padB);
+  const xs = [...points.map((p) => p.x)].sort((a, b) => a - b);
+  const medianX = xs.length ? xs[Math.floor(xs.length / 2)]! : 0;
+  const yTicks = [0, yMax / 2, yMax].map((t) => Math.round(t));
+  const xTicks = [0, xMax / 2, xMax].map((t) => Math.round(t));
+  const hp = points.find((p) => p.id === hover);
+  const yMid = yMax / 2;
+  return (
+    <div className="relative">
+      <svg
+        viewBox={`0 0 ${w} ${height}`}
+        className="h-auto w-full"
+        role="img"
+        aria-label={`${yLabel} against ${xLabel}`}
+      >
+        {/* quick-win quadrant: low effort, high impact */}
+        <rect
+          x={padL}
+          y={padT}
+          width={x(medianX) - padL}
+          height={y(yMid) - padT}
+          fill="var(--chart-grid)"
+          opacity={0.6}
+        />
+        {quadrantLabel && (
+          <text
+            x={padL + 8}
+            y={padT + 16}
+            className="fill-muted-foreground text-[11px] font-medium"
+          >
+            {quadrantLabel}
+          </text>
+        )}
+        {yTicks.map((t) => (
+          <g key={`y${t}`}>
+            <line x1={padL} x2={w - padR} y1={y(t)} y2={y(t)} stroke="var(--chart-grid)" />
+            <text
+              x={padL - 8}
+              y={y(t) + 4}
+              textAnchor="end"
+              className="fill-muted-foreground text-[11px] tabular"
+            >
+              {t}
+              {yUnit}
+            </text>
+          </g>
+        ))}
+        {xTicks.map((t) => (
+          <text
+            key={`x${t}`}
+            x={x(t)}
+            y={height - padB + 16}
+            textAnchor="middle"
+            className="fill-muted-foreground text-[11px] tabular"
+          >
+            {t}
+            {xUnit}
+          </text>
+        ))}
+        <line x1={padL} x2={w - padR} y1={y(0)} y2={y(0)} stroke="var(--chart-axis)" />
+        <text
+          x={(padL + w - padR) / 2}
+          y={height - 6}
+          textAnchor="middle"
+          className="fill-muted-foreground text-[11px]"
+        >
+          {xLabel}
+        </text>
+        <text
+          transform={`translate(12 ${(padT + height - padB) / 2}) rotate(-90)`}
+          textAnchor="middle"
+          className="fill-muted-foreground text-[11px]"
+        >
+          {yLabel}
+        </text>
+        {points.map((p) => (
+          <g key={p.id} onMouseEnter={() => setHover(p.id)} onMouseLeave={() => setHover(null)}>
+            <circle cx={x(p.x)} cy={y(p.y)} r={12} fill="transparent" />
+            <circle
+              cx={x(p.x)}
+              cy={y(p.y)}
+              r={hover === p.id ? 6.5 : 5}
+              fill={color}
+              fillOpacity={p.highlight || hover === p.id ? 1 : 0.55}
+              stroke="var(--card)"
+              strokeWidth={2}
+            />
+            {p.highlight && (
+              <text
+                x={x(p.x) > w * 0.72 ? x(p.x) - 9 : x(p.x) + 9}
+                y={y(p.y) + 4}
+                textAnchor={x(p.x) > w * 0.72 ? "end" : "start"}
+                className="fill-foreground text-[11px] font-medium"
+              >
+                {p.label}
+              </text>
+            )}
+          </g>
+        ))}
+      </svg>
+      {hp && (
+        <div
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-md border border-border bg-card px-2.5 py-1.5 text-[12px] shadow-md"
+          style={{ left: `${(x(hp.x) / w) * 100}%`, top: `${(y(hp.y) / height) * 100 - 3}%` }}
+        >
+          <span className="block font-semibold">{hp.label}</span>
+          <span className="block text-muted-foreground">{hp.detail}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// -------------------------------------------------------- step curves
+
+export type Curve = { name: string; color: string; points: { k: number; value: number }[] };
+
+/** Two or more step curves on one 0..1 axis, e.g. attack success as patches are added. */
+export function StepCurves({
+  curves,
+  height = 240,
+  xLabel,
+}: {
+  curves: Curve[];
+  height?: number;
+  xLabel: string;
+}) {
+  const [hoverK, setHoverK] = useState<number | null>(null);
+  const ref = useRef<SVGSVGElement>(null);
+  const w = 500;
+  const padL = 40;
+  const padR = 96;
+  const padT = 14;
+  const padB = 36;
+  const kMax = Math.max(1, ...curves.flatMap((c) => c.points.map((p) => p.k)));
+  const vMax = Math.max(0.05, ...curves.flatMap((c) => c.points.map((p) => p.value)));
+  const top = (Math.ceil((vMax * 100) / 5) * 5) / 100;
+  const x = (k: number) => padL + (k / kMax) * (w - padL - padR);
+  const y = (v: number) => padT + (1 - v / top) * (height - padT - padB);
+  const ks = [...new Set(curves.flatMap((c) => c.points.map((p) => p.k)))].sort((a, b) => a - b);
+  const onMove = (event: React.MouseEvent<SVGSVGElement>) => {
+    const box = ref.current?.getBoundingClientRect();
+    if (!box) return;
+    const px = ((event.clientX - box.left) / box.width) * w;
+    let best = ks[0] ?? 0;
+    for (const k of ks) if (Math.abs(x(k) - px) < Math.abs(x(best) - px)) best = k;
+    setHoverK(best);
+  };
+  return (
+    <div className="relative">
+      <svg
+        ref={ref}
+        viewBox={`0 0 ${w} ${height}`}
+        className="h-auto w-full"
+        onMouseMove={onMove}
+        onMouseLeave={() => setHoverK(null)}
+        role="img"
+        aria-label="Attack success as patches are applied"
+      >
+        {[0, top / 2, top].map((t) => (
+          <g key={t}>
+            <line x1={padL} x2={w - padR} y1={y(t)} y2={y(t)} stroke="var(--chart-grid)" />
+            <text
+              x={padL - 8}
+              y={y(t) + 4}
+              textAnchor="end"
+              className="fill-muted-foreground text-[11px] tabular"
+            >
+              {Math.round(t * 100)}%
+            </text>
+          </g>
+        ))}
+        {ks.map((k) => (
+          <text
+            key={k}
+            x={x(k)}
+            y={height - padB + 16}
+            textAnchor="middle"
+            className="fill-muted-foreground text-[11px] tabular"
+          >
+            {k}
+          </text>
+        ))}
+        <text
+          x={(padL + w - padR) / 2}
+          y={height - 4}
+          textAnchor="middle"
+          className="fill-muted-foreground text-[11px]"
+        >
+          {xLabel}
+        </text>
+        {hoverK != null && (
+          <line
+            x1={x(hoverK)}
+            x2={x(hoverK)}
+            y1={padT}
+            y2={height - padB}
+            stroke="var(--chart-axis)"
+          />
+        )}
+        {curves.map((c) => {
+          const pts = [...c.points].sort((a, b) => a.k - b.k);
+          const d = pts
+            .map((p, i) => (i === 0 ? `M ${x(p.k)} ${y(p.value)}` : `H ${x(p.k)} V ${y(p.value)}`))
+            .join(" ");
+          const last = pts[pts.length - 1]!;
+          const ends = curves.map(
+            (cc) => [...cc.points].sort((a, b) => a.k - b.k).at(-1)?.value ?? 0,
+          );
+          const apart = Math.max(...ends) - Math.min(...ends) > top * 0.12;
+          return (
+            <g key={c.name}>
+              <path d={d} fill="none" stroke={c.color} strokeWidth={2} strokeLinejoin="round" />
+              {pts.map((p) => (
+                <circle
+                  key={p.k}
+                  cx={x(p.k)}
+                  cy={y(p.value)}
+                  r={hoverK === p.k ? 5 : 3.5}
+                  fill={c.color}
+                  stroke="var(--card)"
+                  strokeWidth={2}
+                />
+              ))}
+              {apart && (
+                <text
+                  x={x(last.k) + 10}
+                  y={y(last.value) + 4}
+                  className="fill-foreground text-[12px] font-medium"
+                >
+                  {c.name}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+      {hoverK != null && (
+        <div className="pointer-events-none absolute right-2 top-2 rounded-md border border-border bg-card px-2.5 py-1.5 text-[12px] shadow-md">
+          <span className="block font-semibold">
+            {hoverK} patch{hoverK === 1 ? "" : "es"} applied
+          </span>
+          {curves.map((c) => {
+            const p = c.points.find((q) => q.k === hoverK);
+            return (
+              <span key={c.name} className="flex items-center gap-1.5 text-muted-foreground">
+                <i className="h-2 w-2 rounded-full" style={{ backgroundColor: c.color }} />
+                {c.name}:{" "}
+                <span className="font-medium text-foreground">
+                  {p ? `${(p.value * 100).toFixed(1)}%` : "–"}
+                </span>
+              </span>
+            );
+          })}
+        </div>
+      )}
+      <p className="mt-2 flex flex-wrap gap-4 text-[12px] text-muted-foreground">
+        {curves.map((c) => (
+          <span key={c.name} className="flex items-center gap-1.5">
+            <i className="h-0.5 w-4" style={{ backgroundColor: c.color }} />
+            {c.name}
+          </span>
+        ))}
+      </p>
+    </div>
   );
 }

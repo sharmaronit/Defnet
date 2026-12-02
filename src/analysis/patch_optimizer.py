@@ -131,6 +131,49 @@ def evaluate_agent_success_rate(
     return sum(outcomes) / max(1, len(outcomes))
 
 
+def evaluate_patch_orders(
+    topology_path: str,
+    cve_path: str,
+    orders: Dict[str, List[tuple]],
+    ks: List[int],
+    n_episodes: int = 150,
+    seed: int = 42,
+    agent_path: Optional[str] = None,
+    transition_engine: str = "rule_based",
+) -> Dict:
+    """
+    What-if curves: for each named patch order, apply its first k patches
+    *together* and measure attack success on the same paired episodes.
+
+    Unlike the per-patch ``simulation_impact``, this accounts for overlap
+    between patches. ``orders`` maps a name to a list of (node_id, cve_id);
+    k = 0 is the unpatched baseline.
+    """
+    from src.simulator.transition_model import get_transition_model, normalize_engine
+
+    transition_model = get_transition_model(normalize_engine(transition_engine))
+    graph = load_topology(topology_path)
+    tag_graph(graph, load_cve_database(cve_path))
+    agent = _load_agent(agent_path)
+
+    def rate(patches: List[tuple]) -> float:
+        g = graph.deep_copy()
+        for node_id, cve_id in patches:
+            node = g.get_node(node_id)
+            node.vulnerabilities = [v for v in node.vulnerabilities if v.cve_id != cve_id]
+        out = run_attack_episodes(g, n_episodes, seed=seed, agent=agent, transition_model=transition_model)
+        return sum(out) / max(1, len(out))
+
+    baseline = rate([])
+    curves: Dict[str, List[Dict]] = {}
+    for name, order in orders.items():
+        points = [{"k": 0, "success_rate": round(baseline, 4)}]
+        for k in sorted(set(k for k in ks if 0 < k <= len(order))):
+            points.append({"k": k, "success_rate": round(rate(order[:k]), 4)})
+        curves[name] = points
+    return {"curves": curves, "n_episodes": n_episodes, "policy_engine": "trained_red_agent" if agent is not None else "random_attacker"}
+
+
 def _load_agent(agent_path: Optional[str]):
     if not agent_path or not Path(agent_path).exists():
         return None
