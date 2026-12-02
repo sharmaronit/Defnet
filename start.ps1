@@ -30,6 +30,13 @@ if (-not (Test-Path ".venv")) {
         exit 1
     }
     Write-Host "[OK] venv created" -ForegroundColor $Success
+    Write-Host "[...] Installing requirements..." -ForegroundColor $Info
+    & .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "[ERROR] Failed to install requirements" -ForegroundColor $Error
+        exit 1
+    }
+    Write-Host "[OK] requirements installed" -ForegroundColor $Success
 }
 
 # Activate virtual environment

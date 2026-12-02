@@ -14,7 +14,7 @@ param(
     [switch]$StartBackend,
     [string]$BackendPython = 'd:/Ronit Sharma/vs code/ML Models/.conda/python.exe',
     [string]$BackendWorkingDir = 'D:/dehradun/web',
-    [int]$BackendPort = 8000,
+    [int]$BackendPort = 8010,
 
     [string]$OutputDir = '',
     [switch]$Force

@@ -47,6 +47,7 @@ $setupArgs = @{
     TargetNode = [string]($defaults.target_node)
     PollSeconds = [int]($defaults.poll_seconds)
     BatchSize = [int]($defaults.batch_size)
+    ProtectedPorts = [string]($defaults.protected_ports)
 }
 
 if (-not [string]::IsNullOrWhiteSpace([string]($defaults.source_node))) {

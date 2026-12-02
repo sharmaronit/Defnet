@@ -58,11 +58,11 @@ console.log('Starting DefendNet web stack (backend + frontend)...');
 console.log(`Backend interpreter: ${pythonCmd}`);
 
 const backendCmd = `${npmCmd} run dev:backend`;
-const backendPortFree = await isPortAvailable(8000, '127.0.0.1');
+const backendPortFree = await isPortAvailable(8010, '127.0.0.1');
 if (backendPortFree) {
   startProcess(backendCmd, 'backend', process.cwd());
 } else {
-  console.log('Backend port 8000 is already in use. Assuming backend is already running.');
+  console.log('Backend port 8010 is already in use. Assuming backend is already running.');
 }
 
 startProcess(`${npmCmd} run dev:frontend`, 'frontend', process.cwd());

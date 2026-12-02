@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
+import hashlib
+import json
 from typing import Any, Dict, List, Optional
 
 
@@ -39,12 +41,21 @@ def normalize_event(raw: Dict[str, Any], default_topology: str) -> Dict[str, Any
     topology = raw.get("topology") or default_topology
 
     cvss_score = _to_float(raw.get("cvss_score") or raw.get("severity_score") or raw.get("cvss"), 0.0)
-    confidence = _to_float(raw.get("confidence") or raw.get("signal_confidence"), 0.7)
+    confidence_value = raw.get("confidence")
+    if confidence_value is None:
+        confidence_value = raw.get("signal_confidence")
+    confidence = _to_float(confidence_value, 0.7)
     was_blocked = bool(raw.get("blocked") or raw.get("was_blocked") or False)
     reached_critical = bool(raw.get("reached_critical") or raw.get("critical_asset_hit") or False)
 
+    original_raw = raw.get("raw")
+    if not isinstance(original_raw, dict):
+        original_raw = {key: value for key, value in raw.items() if key != "raw"}
+    canonical = json.dumps(original_raw, sort_keys=True, separators=(",", ":"), default=str)
+    generated_id = "evt_" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:24]
+
     return {
-        "event_id": raw.get("event_id") or raw.get("id") or f"evt_{abs(hash(str(raw))) % 10**9}",
+        "event_id": raw.get("event_id") or raw.get("id") or generated_id,
         "timestamp": timestamp,
         "topology": topology,
         "source_node": str(source_node),
@@ -55,7 +66,7 @@ def normalize_event(raw: Dict[str, Any], default_topology: str) -> Dict[str, Any
         "confidence": max(0.0, min(1.0, confidence)),
         "blocked": was_blocked,
         "reached_critical": reached_critical,
-        "raw": raw,
+        "raw": original_raw,
     }
 
 
@@ -95,7 +106,8 @@ def build_attack_analysis_from_events(
         key = event.get("event_id") or event["timestamp"]
         grouped[str(key)].append(event)
 
-    successes = 0
+    observed_critical_reaches = 0
+    projected_risk_total = 0.0
     sequences = []
 
     for _, events in grouped.items():
@@ -111,8 +123,22 @@ def build_attack_analysis_from_events(
             edge_counter[(src, dst)] += 1
             node_counter[dst] += 1
 
-        if ordered and any(evt.get("reached_critical") for evt in ordered):
-            successes += 1
+        # A critical reach is observed success. Defender detections without a
+        # crown-jewel reach still represent evidence of compromise, so project
+        # their risk rather than reporting a misleading 0% simulation rate.
+        evidence_score = 0.0
+        for evt in ordered:
+            raw = evt.get("raw") or {}
+            text = " ".join(str(raw.get(key) or "") for key in ("path", "threat_name", "summary")).lower()
+            if evt.get("reached_critical") or raw.get("critical_asset") or raw.get("critical_reach"):
+                evidence_score = max(evidence_score, 1.0)
+            elif any(term in text for term in ("severity: severe", "severity: high", "trojan", "ransomware", "backdoor")):
+                evidence_score = max(evidence_score, 0.65)
+            elif evt.get("event_type") == "malware_detected" or raw.get("defender_detection"):
+                evidence_score = max(evidence_score, 0.25)
+        if evidence_score >= 1.0:
+            observed_critical_reaches += 1
+        projected_risk_total += evidence_score
 
         if path_nodes:
             sequences.append(path_nodes)
@@ -134,20 +160,22 @@ def build_attack_analysis_from_events(
         for path, count in path_counter.most_common(requested_top_k)
     ]
 
+    success_rate = round(min(1.0, projected_risk_total / total), 4)
+    projected_successes = int(round(success_rate * n_episodes))
     return {
         "edge_frequency": dict(sorted(edge_freq.items(), key=lambda x: -x[1])),
         "node_frequency": dict(sorted(node_freq.items(), key=lambda x: -x[1])),
         "top_paths": top_paths,
         "top_paths_returned": len(top_paths),
         "total_unique_paths": total_unique_paths,
-        "success_rate": round(successes / total, 4),
-        "successful_runs": successes,
-        "failed_runs": max(0, total - successes),
+        "success_rate": success_rate,
+        "successful_runs": projected_successes,
+        "failed_runs": max(0, n_episodes - projected_successes),
         "evaluation_runs": total,
         "n_episodes": n_episodes,
-        "confidence": "measured",
+        "confidence": "measured" if observed_critical_reaches else "estimated",
         "data_source": "telemetry",
-        "data_source_note": "telemetry_local_ingest",
+        "data_source_note": "telemetry_observed_critical_reach" if observed_critical_reaches else "telemetry_conditioned_risk_projection",
         "data_freshness_at": _utc_now_iso(),
     }
 

@@ -8,7 +8,7 @@ param(
     [string]$Source = 'sysmon_forwarder',
     [string]$TargetNode = 'node_05_app',
 
-    [int]$BackendPort = 8000,
+    [int]$BackendPort = 8010,
 
     [switch]$CreateSmbShare,
     [string]$ShareName = 'DefendNetBundle',

@@ -7,6 +7,7 @@
   "target_node": "node_05_app",
   "poll_seconds": 5,
   "batch_size": 25,
+  "protected_ports": "22,80,443,445,3389,5432",
   "install_python_if_missing": true,
   "install_sysmon": true,
   "start_task": true,

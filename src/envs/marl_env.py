@@ -4,10 +4,10 @@ marl_env.py — PettingZoo AECEnv for DefendNet Multi-Agent RL.
 Turn order: attacker acts, then defender acts, repeat.
 Both agents observe the same full graph state.
 
-Attacker: Discrete(MAX_NODES)       + action masking
-Defender: Discrete(2 * MAX_NODES)   + action masking
-  Defender actions 0..N-1:   patch node i
-  Defender actions N..2N-1:  isolate node i
+Attacker: Discrete(MAX_NODES)            + action masking
+Defender: Discrete(2 * MAX_NODES + 1)    + action masking
+  Defender layout is shared with DefenderEnv (see defender_env.py):
+  patch at [0, MAX_NODES), isolate at [MAX_NODES, 2*MAX_NODES), no-op last.
 """
 
 from __future__ import annotations
@@ -31,7 +31,13 @@ from src.envs.attacker_env import (
     MAX_NODES, NODE_FEAT_DIM,
     _build_obs, _build_action_mask,
 )
-from src.envs.defender_env import DefenderEnv
+from src.envs.defender_env import (
+    DefenderEnv,
+    DEFENDER_ACTION_DIM,
+    ISOLATION_COST,
+    defender_action_mask,
+    apply_defender_action,
+)
 
 
 class DefendNetMARLEnv(AECEnv if HAS_PETTINGZOO else object):
@@ -86,7 +92,7 @@ class DefendNetMARLEnv(AECEnv if HAS_PETTINGZOO else object):
         }
         self.action_spaces = {
             "attacker_0": spaces.Discrete(MAX_NODES),
-            "defender_0": spaces.Discrete(2 * MAX_NODES),
+            "defender_0": spaces.Discrete(DEFENDER_ACTION_DIM),
         }
 
         # Episode state (initialised in reset())
@@ -147,7 +153,12 @@ class DefendNetMARLEnv(AECEnv if HAS_PETTINGZOO else object):
         critical_taken = any(
             ca in self._compromised for ca in self._graph.critical_assets
         )
-        episode_over = self._step_count >= self.max_steps * 2
+        # Also over when the attacker is detected or has no attack left.
+        episode_over = (
+            self._step_count >= self.max_steps * 2
+            or self._sim.detected
+            or not self._attacker_mask().any()
+        )
 
         if critical_taken or episode_over:
             for a in self.agents:
@@ -209,22 +220,9 @@ class DefendNetMARLEnv(AECEnv if HAS_PETTINGZOO else object):
 
     def _defender_step(self, action: int):
         reward = -0.05
-        n = self._n_real
-        if action < n:
-            # Patch
-            nid = self._node_order[action]
-            node = self._graph.get_node(nid)
-            if not node.is_patched:
-                node.vulnerabilities = []
-                node.is_patched = True
-        elif action < 2 * n:
-            # Isolate
-            idx = action - n
-            if idx < n:
-                nid = self._node_order[idx]
-                node = self._graph.get_node(nid)
-                if not node.is_isolated:
-                    node.is_isolated = True
+        kind, _ = apply_defender_action(self._graph, self._node_order, action)
+        if kind == "isolate":
+            reward -= ISOLATION_COST
 
         # Penalise if attacker just compromised nodes
         reward += -1.0 * len([
@@ -236,14 +234,7 @@ class DefendNetMARLEnv(AECEnv if HAS_PETTINGZOO else object):
         self.rewards["attacker_0"] = 0.0
 
     def _attacker_mask(self) -> np.ndarray:
-        return _build_action_mask(self._graph, self._node_order, self._compromised)
+        return _build_action_mask(self._graph, self._node_order, self._compromised, self._sim.exhausted_targets if self._sim else None)
 
     def _defender_mask(self) -> np.ndarray:
-        mask = np.zeros(2 * MAX_NODES, dtype=bool)
-        for i, nid in enumerate(self._node_order):
-            node = self._graph.get_node(nid)
-            if node.num_vulns > 0 and not node.is_patched:
-                mask[i] = True
-            if not node.is_isolated:
-                mask[MAX_NODES + i] = True
-        return mask
+        return defender_action_mask(self._graph, self._node_order)

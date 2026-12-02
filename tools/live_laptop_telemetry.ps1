@@ -1,5 +1,5 @@
 param(
-    [string]$IngestUrl = 'http://127.0.0.1:8000/api/telemetry/ingest',
+    [string]$IngestUrl = 'http://127.0.0.1:8010/api/telemetry/ingest',
     [string]$ApiKey = '',
     [string]$Topology = 'enterprise_20n',
     [ValidateSet('pure', 'enriched')]
