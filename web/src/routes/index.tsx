@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
+  buttonPrimary,
   EmptyState,
+  Facts,
   Headline,
-  Metric,
   PageHeader,
   Panel,
   Picker,
@@ -11,7 +12,7 @@ import {
   SourceBadge,
   topologyLabel,
 } from "@/components/soc/Shell";
-import { MiniMap } from "@/components/soc/MiniMap";
+import { AttackRoute, type RouteStep } from "@/components/soc/Visuals";
 import {
   useLatestSavedRun,
   usePatchResults,
@@ -27,8 +28,7 @@ export const Route = createFileRoute("/")({
       { title: "Overview — DefendNet" },
       {
         name: "description",
-        content:
-          "Live endpoint posture next to the latest offline attack simulation and the patches that block the most simulated attacks.",
+        content: "The most common simulated attack route, the endpoints reporting now, and the patch to apply first.",
       },
     ],
   }),
@@ -43,14 +43,23 @@ function Overview() {
   const latest = useLatestSavedRun(topology);
   const patches = usePatchResults(topology);
 
+  const routeIds = useMemo(() => pathNodes(latest.detail?.paths?.[0]?.path), [latest.detail]);
+  const steps: RouteStep[] = routeIds.map((id) => {
+    const node = (twin.data?.nodes ?? []).find((n: any) => n.node_id === id);
+    return {
+      node_id: id,
+      node_type: node?.node_type,
+      max_cvss: node?.max_cvss,
+      is_critical_asset: node?.is_critical_asset,
+      is_entry_point: node?.is_entry_point,
+    };
+  });
+  const target = steps[steps.length - 1]?.node_id;
+  const rows = [...(patches.data?.results ?? [])].sort((a, b) => (a.simulation_rank ?? 999) - (b.simulation_rank ?? 999));
+  const best = rows[0];
   const liveData = live.data;
   const enrolled = liveData?.enrolled_assets ?? 0;
   const affected = liveData?.affected_assets ?? 0;
-
-  const topPath = useMemo(() => pathNodes(latest.detail?.paths?.[0]?.path), [latest.detail]);
-  const rows = patches.data?.results ?? [];
-  const bySimRank = [...rows].sort((a, b) => (a.simulation_rank ?? 999) - (b.simulation_rank ?? 999));
-  const best = bySimRank[0];
   const topologyOptions = Object.keys(topologies.data?.topologies ?? { [topology]: true }).map((key) => ({
     value: key,
     label: topologyLabel(key),
@@ -58,204 +67,167 @@ function Overview() {
 
   return (
     <Shell>
-      <div className="space-y-8">
+      <div className="space-y-12">
         <PageHeader
-          source="live"
           title="Overview"
-          description="What connected endpoints report right now, next to what the offline digital twin predicts and which patch to apply first."
+          description="Where a simulated attacker gets through, which laptops are reporting right now, and the patch that blocks the most."
+          actions={<div className="w-64"><Picker label="Network" value={topology} onChange={setTopology} options={topologyOptions} /></div>}
         />
 
-        {/* ------------------------------------------------------------ live */}
-        <section className="space-y-4" aria-labelledby="live-heading">
-          <div className="flex items-center gap-3">
-            <h2 id="live-heading" className="font-display text-lg font-semibold">
-              Endpoints right now
+        {/* ------------------------------------------------------ the route */}
+        <section className="space-y-5" aria-labelledby="route-heading">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="route-heading" className="text-[20px] font-semibold">
+              Most common attack route
             </h2>
-            <SourceBadge source="live" />
+            <SourceBadge source="simulated" detail={`Simulated on the ${topologyLabel(topology).toLowerCase()} network`} />
           </div>
-          {live.error ? (
-            <Headline tone="destructive">
-              The backend did not answer ({live.error.message}). Start it with <code>run.ps1</code> and refresh.
-            </Headline>
-          ) : live.isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading live posture…</p>
-          ) : enrolled === 0 ? (
-            <Panel title="No endpoint agent connected yet">
-              <EmptyState
-                title="Connect a laptop to see live data here."
-                action={
-                  <Link to="/telemetry" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
-                    Open Endpoints
-                  </Link>
-                }
-              >
-                For a demo, run <code>DefendNet-Judges-Virus-Demo.zip</code> (Windows) or{" "}
-                <code>DefendNet-Mac-Judges-Demo.zip</code> (Mac) from <code>tools\endpoint_heartbeat\dist</code>. Each
-                registers the laptop and sends one harmless, clearly labelled demo detection.
-              </EmptyState>
-            </Panel>
-          ) : (
-            <>
-              <Headline tone={affected ? "destructive" : "success"}>
-                {affected
-                  ? `${affected} of ${enrolled} endpoints need attention (${liveData?.open_incidents ?? 0} open incidents).`
-                  : `All ${enrolled} endpoints are healthy.`}{" "}
-                <Link to="/telemetry" className="font-semibold text-primary underline-offset-2 hover:underline">
-                  Review endpoints
-                </Link>
-              </Headline>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <Metric label="Endpoints" value={String(enrolled)} sub={`${liveData?.active_assets ?? 0} reporting now`} />
-                <Metric
-                  label="Need attention"
-                  value={String(affected)}
-                  sub={`${liveData?.open_incidents ?? 0} open incidents`}
-                  tone={affected ? "destructive" : "success"}
-                />
-                <Metric label="Events received" value={String(liveData?.telemetry_events ?? 0)} sub="from endpoint agents" tone="primary" />
-                <Metric label="Observed connections" value={String(liveData?.relationships ?? 0)} sub="seen in telemetry" />
-              </div>
-            </>
-          )}
-        </section>
-
-        {/* ------------------------------------------------------- simulated */}
-        <section className="space-y-4" aria-labelledby="sim-heading">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <h2 id="sim-heading" className="font-display text-lg font-semibold">
-                Latest simulation
-              </h2>
-              <SourceBadge source="simulated" />
-            </div>
-            <div className="w-64">
-              <Picker label="Network" value={topology} onChange={setTopology} options={topologyOptions} />
-            </div>
-          </div>
-
           {latest.isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading the latest simulation…</p>
+            <p className="text-muted-foreground">Loading the latest simulation…</p>
           ) : !latest.run ? (
-            <Panel title={`No simulation for ${topologyLabel(topology)} yet`}>
+            <Panel title="No simulation for this network yet">
               <EmptyState
-                title="Run the world model once to fill this section."
+                title="Run the world model once to see the route attackers take."
                 action={
-                  <Link to="/simulation" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+                  <Link to="/simulation" className={buttonPrimary}>
                     Run a simulation
                   </Link>
                 }
               >
-                The simulation runs offline on the digital twin. It sends no packets and touches no real machine.
+                It runs offline on the digital twin and touches no real machine.
               </EmptyState>
             </Panel>
           ) : (
             <>
               <Headline>
-                In {latest.run.completed_episodes.toLocaleString()} simulated attacks on the {topologyLabel(topology).toLowerCase()} network,{" "}
-                <b>{percent(latest.run.success_rate)}</b> reached a crown-jewel asset
-                {topPath.length > 1 ? (
-                  <>
-                    . Most common route: <b>{topPath.join(" → ")}</b>.
-                  </>
-                ) : (
-                  "."
-                )}
+                {percent(latest.run.success_rate)} of {latest.run.completed_episodes.toLocaleString()} simulated attacks reached{" "}
+                {target ?? "a crown jewel"}. This is the route they used most often.
               </Headline>
-              <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)]">
-                <Panel
-                  title="Most common attack route"
-                  action={
-                    <Link to="/simulation" className="text-[12px] font-semibold text-primary hover:underline">
-                      Replay it
-                    </Link>
-                  }
-                >
-                  <div className="chart-frame">
-                    <MiniMap
-                      nodes={twin.data?.nodes ?? []}
-                      edges={twin.data?.edges ?? []}
-                      compromised={topPath}
-                      pathStepIds={topPath}
-                      height={320}
-                    />
-                  </div>
-                </Panel>
-                <div className="grid gap-4">
-                  <Metric
-                    label="Attack success"
-                    value={percent(latest.run.success_rate)}
-                    sub={`${latest.run.successful_runs.toLocaleString()} of ${latest.run.completed_episodes.toLocaleString()} runs`}
-                    tone="destructive"
-                  />
-                  <Metric label="Distinct attack paths" value={String(latest.run.unique_paths)} sub="seen in this run" />
-                  <p className="text-[11px] text-muted-foreground">
-                    Run {latest.run.simulation_id} · seed {latest.run.seed} · {new Date(latest.run.created_at).toLocaleString()}
-                  </p>
-                </div>
+              <div className="panel px-6 py-6">
+                <AttackRoute steps={steps} />
               </div>
+              <p className="text-[13px] text-muted-foreground">
+                {latest.run.unique_paths} different routes appeared in run {latest.run.simulation_id} (seed {latest.run.seed}).{" "}
+                <Link to="/simulation" className="font-medium text-defend hover:underline">
+                  Replay it step by step
+                </Link>{" "}
+                or{" "}
+                <Link to="/exposure" className="font-medium text-defend hover:underline">
+                  see every route
+                </Link>
+                .
+              </p>
             </>
           )}
+        </section>
 
-          <Panel
-            title="Patch these first"
-            action={
-              <Link to="/patches" className="text-[12px] font-semibold text-primary hover:underline">
-                All patch priorities
-              </Link>
-            }
-          >
-            {patches.isLoading ? (
-              <p className="p-5 text-sm text-muted-foreground">
-                Ranking patches on the digital twin… the first ranking for a network can take up to a minute.
-              </p>
-            ) : patches.error ? (
-              <p className="p-5 text-sm text-destructive">Could not rank patches: {patches.error.message}</p>
-            ) : bySimRank.length === 0 ? (
-              <EmptyState title="No patch candidates">This network has no tagged CVEs.</EmptyState>
-            ) : (
-              <>
-                {best && (
-                  <p className="border-b border-hairline px-5 py-3 text-[13px]">
-                    Patching <b className="font-mono">{best.cve_id}</b> on <b>{best.node_id}</b> alone blocks{" "}
-                    <b>{pp(best)}</b> of simulated attacks. CVSS ranks it #{best.cvss_rank ?? "?"} of {rows.length}.
-                  </p>
-                )}
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[560px] text-[13px]">
-                    <thead className="bg-pearl text-left text-[12px] text-muted-foreground">
-                      <tr>
-                        <th className="px-5 py-2.5 font-normal">Simulation rank</th>
-                        <th className="px-5 py-2.5 font-normal">Asset</th>
-                        <th className="px-5 py-2.5 font-normal">CVE</th>
-                        <th className="px-5 py-2.5 text-right font-normal">Blocks (alone)</th>
-                        <th className="px-5 py-2.5 text-right font-normal">CVSS rank</th>
+        {/* ---------------------------------------------------- patch first */}
+        <section className="space-y-5" aria-labelledby="patch-heading">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="patch-heading" className="text-[20px] font-semibold">
+              Patch this first
+            </h2>
+            <SourceBadge source="simulated" detail="Each patch re-tested against the simulated attacks" />
+          </div>
+          {patches.isLoading ? (
+            <p className="text-muted-foreground">Ranking patches on the digital twin. The first ranking for a network can take up to a minute.</p>
+          ) : patches.error ? (
+            <p className="text-attack">Could not rank patches: {patches.error.message}</p>
+          ) : !best ? (
+            <p className="text-muted-foreground">This network has no tagged CVEs to patch.</p>
+          ) : (
+            <>
+              <Headline>
+                Patching <span className="font-mono text-[16px]">{best.cve_id}</span> on {best.node_id} blocks {pp(best)} of attack success
+                on its own. Sorted by CVSS, it would be number {best.cvss_rank} of {rows.length}.
+              </Headline>
+              <div className="panel overflow-x-auto">
+                <table className="w-full min-w-[560px] text-[14px]">
+                  <thead className="border-b border-hairline text-left">
+                    <tr>
+                      <th className="px-5 py-2.5">Order</th>
+                      <th className="px-5 py-2.5">Asset</th>
+                      <th className="px-5 py-2.5">CVE</th>
+                      <th className="px-5 py-2.5 text-right">Blocks, alone</th>
+                      <th className="px-5 py-2.5 text-right">Place by CVSS</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {rows.slice(0, 3).map((p) => (
+                      <tr key={`${p.node_id}-${p.cve_id}`}>
+                        <td className="px-5 py-3 tabular">{p.simulation_rank}</td>
+                        <td className="px-5 py-3">{p.node_id}</td>
+                        <td className="px-5 py-3 font-mono text-[13px]">{p.cve_id}</td>
+                        <td className="px-5 py-3 text-right tabular">{pp(p)}</td>
+                        <td className="px-5 py-3 text-right tabular">
+                          {p.cvss_rank} <span className="text-muted-foreground">(CVSS {p.cvss_score.toFixed(1)})</span>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-hairline">
-                      {bySimRank.slice(0, 3).map((p) => (
-                        <tr key={`${p.node_id}-${p.cve_id}`}>
-                          <td className="px-5 py-3 tabular">#{p.simulation_rank}</td>
-                          <td className="px-5 py-3">{p.node_id}</td>
-                          <td className="px-5 py-3 font-mono text-[12px]">{p.cve_id}</td>
-                          <td className="px-5 py-3 text-right tabular">{pp(p)}</td>
-                          <td className="px-5 py-3 text-right tabular">
-                            #{p.cvss_rank ?? "?"} <span className="text-muted-foreground">(CVSS {p.cvss_score.toFixed(1)})</span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-          </Panel>
-          <p className="text-[12px] text-muted-foreground">
-            Does simulation ranking actually beat CVSS? See the{" "}
-            <Link to="/benchmark" className="font-semibold text-primary hover:underline">
-              benchmark
-            </Link>
-            .
-          </p>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-[13px] text-muted-foreground">
+                <Link to="/patches" className="font-medium text-defend hover:underline">
+                  All patch priorities
+                </Link>{" "}
+                and the{" "}
+                <Link to="/benchmark" className="font-medium text-defend hover:underline">
+                  benchmark against CVSS
+                </Link>
+                .
+              </p>
+            </>
+          )}
+        </section>
+
+        {/* ----------------------------------------------------------- live */}
+        <section className="space-y-5" aria-labelledby="live-heading">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="live-heading" className="text-[20px] font-semibold">
+              Endpoints right now
+            </h2>
+            <SourceBadge source="live" />
+          </div>
+          {live.error ? (
+            <p className="text-attack">
+              The DefendNet server did not answer ({live.error.message}). Start it with run.ps1, then reload this page.
+            </p>
+          ) : live.isLoading ? (
+            <p className="text-muted-foreground">Loading…</p>
+          ) : enrolled === 0 ? (
+            <p className="max-w-[72ch] text-muted-foreground">
+              No laptop has connected yet. For a demo, run DefendNet-Judges-Virus-Demo.zip (Windows) or DefendNet-Mac-Judges-Demo.zip
+              (Mac) from tools\endpoint_heartbeat\dist; it registers the laptop and sends one harmless, clearly labelled detection.{" "}
+              <Link to="/telemetry" className="font-medium text-defend hover:underline">
+                Open Endpoints
+              </Link>
+            </p>
+          ) : (
+            <>
+              <Headline tone={affected ? "destructive" : "primary"}>
+                {affected
+                  ? `${affected} of ${enrolled} laptops need attention, with ${liveData?.open_incidents ?? 0} open incidents.`
+                  : `All ${enrolled} laptops are healthy.`}{" "}
+                <Link to="/telemetry" className="text-[16px] font-medium text-defend hover:underline">
+                  Review endpoints
+                </Link>
+              </Headline>
+              <Facts
+                items={[
+                  { label: "Laptops", value: String(enrolled), note: `${liveData?.active_assets ?? 0} reporting now`, tone: "live" },
+                  {
+                    label: "Need attention",
+                    value: String(affected),
+                    note: `${liveData?.open_incidents ?? 0} open incidents`,
+                    tone: affected ? "attention" : "plain",
+                  },
+                  { label: "Events received", value: String(liveData?.telemetry_events ?? 0) },
+                  { label: "Connections seen", value: String(liveData?.relationships ?? 0) },
+                ]}
+              />
+            </>
+          )}
         </section>
       </div>
     </Shell>

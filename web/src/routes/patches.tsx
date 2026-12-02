@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useState } from "react";
 import {
+  buttonPrimary,
+  buttonQuiet,
   EmptyState,
+  Facts,
   Headline,
-  Locked,
-  Metric,
   PageHeader,
   Panel,
   Picker,
@@ -22,6 +23,7 @@ import {
   useUpdateCostModel,
 } from "@/hooks/use-api";
 import type { CostModel, PatchRow, TransitionEngine } from "@/lib/api";
+import { PatchLadder } from "@/components/soc/Visuals";
 import { can, useRole } from "@/lib/rbac";
 import { percent, pp } from "@/lib/format";
 
@@ -42,7 +44,7 @@ type SortKey = "simulation" | "roi" | "cvss";
 
 const SORTS: Record<SortKey, { label: string; compare: (a: PatchRow, b: PatchRow) => number }> = {
   simulation: { label: "Simulated impact", compare: (a, b) => (a.simulation_rank ?? 999) - (b.simulation_rank ?? 999) },
-  roi: { label: "Impact per effort hour", compare: (a, b) => (b.roi_score ?? 0) - (a.roi_score ?? 0) },
+  roi: { label: "Points per effort hour", compare: (a, b) => (b.roi_score ?? 0) - (a.roi_score ?? 0) },
   cvss: { label: "CVSS (industry default)", compare: (a, b) => (a.cvss_rank ?? 999) - (b.cvss_rank ?? 999) },
 };
 
@@ -80,7 +82,8 @@ function Patches() {
         <PageHeader
           source="simulated"
           title="Patch priorities"
-          description="Each candidate patch is applied on its own in the digital twin, and the attacks are re-run. The ranking is by how many simulated attacks it blocks, not by CVSS."
+          sourceDetail={`Simulated on the ${topologyLabel(topology).toLowerCase()} network`}
+          description="Every candidate patch is applied on its own in the digital twin and the attacks are run again. Patches are ordered by how much attack success they remove, not by CVSS."
           actions={
             <>
               <div className="w-56">
@@ -123,31 +126,39 @@ function Patches() {
               <Headline>
                 {simFirst.cve_id === cvssFirst.cve_id && simFirst.node_id === cvssFirst.node_id ? (
                   <>
-                    Here the simulation and CVSS agree: patch <b className="font-mono">{simFirst.cve_id}</b> on{" "}
-                    <b>{simFirst.node_id}</b> first. It blocks <b>{pp(simFirst)}</b> of attack success on its own.
+                    Here the simulation and CVSS agree. Patch <span className="font-mono text-[16px]">{simFirst.cve_id}</span> on{" "}
+                    {simFirst.node_id} first: it removes {pp(simFirst)} of attack success on its own.
                   </>
                 ) : (
                   <>
-                    Patch <b className="font-mono">{simFirst.cve_id}</b> on <b>{simFirst.node_id}</b> first: it blocks{" "}
-                    <b>{pp(simFirst)}</b> of attack success on its own, although CVSS ranks it only #{simFirst.cvss_rank}. The
-                    highest-CVSS patch (<span className="font-mono">{cvssFirst.cve_id}</span> on {cvssFirst.node_id}) blocks{" "}
-                    {pp(cvssFirst)}.
+                    Patch <span className="font-mono text-[16px]">{simFirst.cve_id}</span> on {simFirst.node_id} first: it removes{" "}
+                    {pp(simFirst)} of attack success on its own, yet CVSS puts it at number {simFirst.cvss_rank}. The top CVSS patch, on{" "}
+                    {cvssFirst.node_id}, removes {pp(cvssFirst)}.
                   </>
                 )}
               </Headline>
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <Metric label="Candidate patches" value={String(rows.length)} sub="every tagged (asset, CVE) pair" />
-              <Metric
-                label="Attack success today"
-                value={baseline != null ? percent(baseline) : "—"}
-                sub="before any patch, simulated"
-                tone="destructive"
-              />
-              <Metric label="Best single patch" value={simFirst ? pp(simFirst) : "—"} sub="reduction on its own" tone="success" />
-              <Metric label="Quick wins" value={String(quickWins)} sub="≤ 3 h effort and some impact" tone="primary" />
+            <div className="panel px-5 pb-4 pt-5">
+              <PatchLadder rows={rows} />
+              <p className="mt-2 text-[13px] text-muted-foreground">
+                Lines join the same patch in both orders. A long line down to the right is a patch CVSS would leave until late.
+              </p>
             </div>
+
+            <Facts
+              items={[
+                { label: "Candidate patches", value: String(rows.length), note: "every tagged asset and CVE" },
+                {
+                  label: "Attack success now",
+                  value: baseline != null ? percent(baseline) : "—",
+                  note: "before any patch",
+                  tone: "attack",
+                },
+                { label: "Best single patch", value: simFirst ? pp(simFirst) : "—", note: "removed on its own", tone: "defend" },
+                { label: "Quick wins", value: String(quickWins), note: "3 hours or less, with some effect" },
+              ]}
+            />
 
             <Panel
               title="All candidate patches"
@@ -168,41 +179,34 @@ function Patches() {
                     </select>
                   </label>
                   {canRun && (
-                    <button
-                      disabled={optimize.isPending}
-                      onClick={() => optimize.mutate({ topology, engine })}
-                      className="rounded-md bg-primary px-3 py-1.5 text-[12px] font-semibold text-primary-foreground disabled:bg-chip disabled:text-muted-foreground"
-                    >
-                      {optimize.isPending ? "Re-running…" : "Re-run ranking"}
+                    <button disabled={optimize.isPending} onClick={() => optimize.mutate({ topology, engine })} className={buttonQuiet}>
+                      {optimize.isPending ? "Ranking again…" : "Rank again"}
                     </button>
                   )}
                   {canEditCost && (
-                    <button
-                      onClick={() => setModal(true)}
-                      className="rounded-md border border-hairline bg-card px-3 py-1.5 text-[12px] font-semibold hover:bg-pearl"
-                    >
-                      Effort model
+                    <button onClick={() => setModal(true)} className={buttonQuiet}>
+                      Edit effort estimates
                     </button>
                   )}
                 </div>
               }
             >
-              <p className="border-b border-hairline px-5 py-2 text-[11px] text-muted-foreground">
-                “Blocks” is the drop in simulated attack success when only that patch is applied. Effects overlap, so two patches
-                together usually block less than the sum. Click a row for details.
+              <p className="border-b border-hairline px-5 py-2.5 text-[13px] text-muted-foreground">
+                “Removes” is the drop in attack success when only that patch is applied. Effects overlap, so two patches together
+                usually remove less than the sum. Select a row for details.
               </p>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[900px] text-[13px]">
-                  <thead className="bg-pearl text-left text-[12px] text-muted-foreground">
+                <table className="w-full min-w-[900px] text-[14px]">
+                  <thead className="border-b border-hairline text-left">
                     <tr>
-                      <th className="px-4 py-2.5 font-normal">Simulation rank</th>
-                      <th className="px-4 py-2.5 font-normal">CVSS rank</th>
-                      <th className="px-4 py-2.5 font-normal">Asset</th>
-                      <th className="px-4 py-2.5 font-normal">CVE</th>
-                      <th className="px-4 py-2.5 text-right font-normal">CVSS</th>
-                      <th className="px-4 py-2.5 text-right font-normal">Blocks (alone)</th>
-                      <th className="px-4 py-2.5 text-right font-normal">Effort</th>
-                      <th className="px-4 py-2.5 text-right font-normal">Per hour</th>
+                      <th className="px-4 py-2.5">Simulation order</th>
+                      <th className="px-4 py-2.5">CVSS order</th>
+                      <th className="px-4 py-2.5">Asset</th>
+                      <th className="px-4 py-2.5">CVE</th>
+                      <th className="px-4 py-2.5 text-right">CVSS</th>
+                      <th className="px-4 py-2.5 text-right">Removes, alone</th>
+                      <th className="px-4 py-2.5 text-right">Effort</th>
+                      <th className="px-4 py-2.5 text-right">Points per hour</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-hairline">
@@ -215,43 +219,39 @@ function Patches() {
                             onClick={() => setOpen(open === key ? null : key)}
                             className={`cursor-pointer transition-colors hover:bg-pearl ${open === key ? "bg-pearl" : ""}`}
                           >
-                            <td className="px-4 py-3 font-semibold tabular">#{p.simulation_rank ?? "?"}</td>
+                            <td className="px-4 py-3 font-semibold tabular">{p.simulation_rank ?? "?"}</td>
                             <td className="px-4 py-3 tabular">
-                              #{p.cvss_rank ?? "?"}
-                              {promoted >= 3 && (
-                                <span className="ml-2 rounded-full bg-success/10 px-2 py-0.5 text-[11px] text-success">
-                                  ↑{promoted} vs CVSS
-                                </span>
-                              )}
+                              {p.cvss_rank ?? "?"}
+                              {promoted >= 3 && <span className="ml-2 text-[13px] text-defend">{promoted} places higher here</span>}
                             </td>
                             <td className="px-4 py-3">
                               {p.node_id}
-                              {p.is_critical_asset && <span className="ml-2 text-[11px] text-primary">crown jewel</span>}
+                              {p.is_critical_asset && <span className="ml-2 text-[13px] text-muted-foreground">crown jewel</span>}
                             </td>
-                            <td className="px-4 py-3 font-mono text-[12px]">{p.cve_id}</td>
+                            <td className="px-4 py-3 font-mono text-[13px]">{p.cve_id}</td>
                             <td className="px-4 py-3 text-right tabular">{p.cvss_score.toFixed(1)}</td>
                             <td className="px-4 py-3 text-right font-semibold tabular">{pp(p)}</td>
-                            <td className="px-4 py-3 text-right tabular">{p.effort_hours != null ? `${p.effort_hours} h` : "—"}</td>
-                            <td className="px-4 py-3 text-right tabular">{p.roi_score ?? "—"}</td>
+                            <td className="px-4 py-3 text-right tabular">{p.effort_hours != null ? `${p.effort_hours.toFixed(1)} h` : "—"}</td>
+                            <td className="px-4 py-3 text-right tabular">{p.roi_score != null ? p.roi_score.toFixed(1) : "—"}</td>
                           </tr>
                           {open === key && (
                             <tr>
                               <td colSpan={8} className="bg-card px-5 pb-5 pt-1">
-                                <div className="rounded-lg bg-pearl p-5 text-[13px]">
-                                  <p className="eyebrow">Why it ranks #{p.simulation_rank}</p>
-                                  <ul className="mt-3 space-y-2">
+                                <div className="border-l-[3px] border-defend py-1 pl-4 text-[14px]">
+                                  <p className="font-medium">Why it is number {p.simulation_rank}</p>
+                                  <ul className="mt-2 max-w-[72ch] list-disc space-y-1 pl-5">
                                     <li>
-                                      Applied alone, it lowers simulated attack success by <b>{pp(p)}</b>
+                                      Applied alone, it lowers simulated attack success by {pp(p)}
                                       {baseline != null ? ` (from ${percent(baseline)})` : ""}.
                                     </li>
                                     <li>
-                                      CVSS {p.cvss_score.toFixed(1)} ({p.cvss_severity ?? "unknown severity"}) puts it at #{p.cvss_rank} of{" "}
-                                      {rows.length} by CVSS alone.
+                                      CVSS {p.cvss_score.toFixed(1)} ({(p.cvss_severity ?? "unknown").toLowerCase()} severity) puts it at
+                                      number {p.cvss_rank} of {rows.length} by CVSS alone.
                                     </li>
                                     <li>
                                       {p.node_type ?? "Asset"}
                                       {p.is_critical_asset ? ", a crown-jewel asset" : ""}. Estimated effort{" "}
-                                      {p.effort_hours != null ? `${p.effort_hours} h` : "unknown"}.
+                                      {p.effort_hours != null ? `${p.effort_hours.toFixed(1)} h` : "unknown"}.
                                     </li>
                                     {p.rationale_hint && <li>{p.rationale_hint}</li>}
                                   </ul>
@@ -276,7 +276,7 @@ function Patches() {
           </>
         )}
 
-        <Panel title="Live scanner-based priorities" action={<SourceBadge source="live" />}>
+        <Panel title="From live scanner findings" action={<SourceBadge source="live" detail="Live data" />}>
           {liveRoi.error ? (
             <p className="p-5 text-sm text-destructive">{liveRoi.error.message}</p>
           ) : !liveRoi.data?.ready ? (
@@ -287,14 +287,14 @@ function Patches() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] text-[13px]">
-                <thead className="bg-pearl text-left text-[12px] text-muted-foreground">
+                <thead className="border-b border-hairline text-left">
                   <tr>
-                    <th className="px-4 py-2.5 font-normal">Asset</th>
-                    <th className="px-4 py-2.5 font-normal">Finding</th>
-                    <th className="px-4 py-2.5 text-right font-normal">CVSS</th>
-                    <th className="px-4 py-2.5 font-normal">Fix</th>
-                    <th className="px-4 py-2.5 text-right font-normal">Effort</th>
-                    <th className="px-4 py-2.5 text-right font-normal">Priority score</th>
+                    <th className="px-4 py-2.5">Asset</th>
+                    <th className="px-4 py-2.5">Finding</th>
+                    <th className="px-4 py-2.5 text-right">CVSS</th>
+                    <th className="px-4 py-2.5">Fix</th>
+                    <th className="px-4 py-2.5 text-right">Effort</th>
+                    <th className="px-4 py-2.5 text-right">Priority score</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">
@@ -347,8 +347,8 @@ function EffortModelDialog({ onClose }: { onClose: () => void }) {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div role="dialog" aria-label="Effort model" className="w-full max-w-md rounded-xl bg-card p-6 shadow-xl">
-        <h3 className="font-display text-[19px] font-semibold">Effort model</h3>
+      <div role="dialog" aria-label="Effort estimates" className="w-full max-w-md rounded-lg border border-border bg-card p-6 shadow-lg">
+        <h3 className="text-[20px] font-semibold">Effort estimates</h3>
         <p className="mt-1 text-[13px] text-muted-foreground">
           Estimated hours to patch each asset type. Used for the “per hour” column. Security Architect key required.
         </p>
@@ -403,9 +403,9 @@ function EffortModelDialog({ onClose }: { onClose: () => void }) {
           <button
             disabled={!model || !responseKey.trim() || update.isPending}
             onClick={() => model && update.mutate({ model, responseKey }, { onSuccess: onClose })}
-            className="rounded-md bg-primary px-4 py-2 text-[13px] font-semibold text-primary-foreground disabled:bg-chip disabled:text-muted-foreground"
+            className={buttonPrimary}
           >
-            {update.isPending ? "Saving…" : "Save"}
+            {update.isPending ? "Saving…" : "Save estimates"}
           </button>
         </div>
       </div>

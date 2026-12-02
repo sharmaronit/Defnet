@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Headline, Metric, PageHeader, Panel, Picker, Shell, topologyLabel } from "@/components/soc/Shell";
+import { Facts, Headline, PageHeader, Panel, Picker, Shell, topologyLabel } from "@/components/soc/Shell";
 import { MiniMap, type MapEdge, type MapNode } from "@/components/soc/MiniMap";
 import { useTopologies, useTopology } from "@/hooks/use-api";
 
@@ -59,35 +59,33 @@ function Topology() {
         <PageHeader
           source="simulated"
           title="Digital twin"
-          description="The modeled network the world model attacks. It is a fixed topology file tagged with real CVE data, not your live machines."
+          sourceDetail={`Simulated: the ${topologyLabel(topologyKey).toLowerCase()} model`}
+          description="The modeled network the simulated attacker works through: a fixed topology tagged with real CVE data. It is not a map of your live laptops."
           actions={<div className="w-64"><Picker label="Network" value={topologyKey} onChange={setTopologyKey} options={topologyOptions} /></div>}
         />
 
         {topology.error && (
-          <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+          <div role="alert" className="border-l-[3px] border-attack pl-4 text-attack">
             Could not load the topology: {topology.error.message}
           </div>
         )}
 
         {nodes.length > 0 && (
           <Headline>
-            An attacker starts from one of <b>{entryPoints.length}</b> entry points and tries to reach{" "}
-            <b>{crownJewels.map((n) => n.node_id).join(", ") || "a crown jewel"}</b>.
-            {worst ? (
-              <>
-                {" "}
-                The highest-severity weakness is on <b>{worst.node_id}</b> (CVSS {(worst.max_cvss ?? 0).toFixed(1)}).
-              </>
-            ) : null}
+            An attacker starts from one of {entryPoints.length} entry points and tries to reach{" "}
+            {crownJewels.map((n) => n.node_id).join(" or ") || "a crown jewel"}.
+            {worst ? ` The most severe weakness is on ${worst.node_id} (CVSS ${(worst.max_cvss ?? 0).toFixed(1)}).` : null}
           </Headline>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Metric label="Assets" value={String(nodes.length)} sub={`${edges.length} connections`} />
-          <Metric label="Entry points" value={String(entryPoints.length)} sub="where attacks can start" tone="warning" />
-          <Metric label="Crown jewels" value={String(crownJewels.length)} sub="the attacker's goal" tone="primary" />
-          <Metric label="Tagged CVEs" value={String(totalCves)} sub="candidate patches" tone="destructive" />
-        </div>
+        <Facts
+          items={[
+            { label: "Assets", value: String(nodes.length), note: `${edges.length} connections` },
+            { label: "Entry points", value: String(entryPoints.length), note: "where attacks start" },
+            { label: "Crown jewels", value: String(crownJewels.length), note: "what the attacker wants" },
+            { label: "Tagged CVEs", value: String(totalCves), note: "each one a candidate patch" },
+          ]}
+        />
 
         <div className="grid gap-6 xl:grid-cols-3">
           <Panel title="Network map" className="xl:col-span-2">
@@ -97,24 +95,22 @@ function Topology() {
               <MiniMap
                 nodes={nodes}
                 edges={edges}
-                compromised={crownJewels.map((n) => n.node_id)}
+                compromised={[]}
                 active={activeNodeId}
                 onSelect={setSelected}
                 height={480}
               />
             )}
-            <p className="border-t border-hairline px-5 py-2 text-[11px] text-muted-foreground">
-              Highlighted nodes are crown jewels. Click a node to inspect it.
-            </p>
+
           </Panel>
           <Panel title="Asset detail">
             <div className="space-y-4 p-5">
               <div>
-                <p className="eyebrow">
-                  {node.node_type ?? "asset"} · {classification(node)}
+                <h3 className="text-[20px] font-semibold">{node.node_id}</h3>
+                <p className="mt-0.5 text-[13px] text-muted-foreground">
+                  {classification(node)}, {node.node_type ?? "asset"}
                 </p>
-                <h3 className="mt-1 font-display text-[21px] font-semibold">{node.node_id}</h3>
-                <p className="mt-1 font-mono text-[12px] text-muted-foreground">
+                <p className="mt-1 text-[13px] text-muted-foreground">
                   {node.software} {node.version}
                 </p>
               </div>
@@ -137,7 +133,7 @@ function Topology() {
                   <button
                     key={n}
                     onClick={() => setSelected(n)}
-                    className="rounded-full bg-pearl px-3 py-1.5 text-[12px] text-secondary-foreground hover:text-primary"
+                    className="rounded-md border border-border px-2.5 py-1 text-[13px] text-secondary-foreground hover:bg-pearl hover:text-foreground"
                   >
                     {n}
                   </button>
@@ -149,15 +145,15 @@ function Topology() {
 
         <Panel title="Inventory">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-[13px]">
-              <thead className="bg-pearl text-left text-[12px] text-muted-foreground">
+            <table className="w-full min-w-[720px] text-[14px]">
+              <thead className="border-b border-hairline text-left">
                 <tr>
-                  <th className="px-5 py-2.5 font-normal">Asset</th>
-                  <th className="px-5 py-2.5 font-normal">Type</th>
-                  <th className="px-5 py-2.5 font-normal">Software</th>
-                  <th className="px-5 py-2.5 font-normal">Role</th>
-                  <th className="px-5 py-2.5 text-right font-normal">CVEs</th>
-                  <th className="px-5 py-2.5 text-right font-normal">Highest CVSS</th>
+                  <th className="px-5 py-2.5">Asset</th>
+                  <th className="px-5 py-2.5">Type</th>
+                  <th className="px-5 py-2.5">Software</th>
+                  <th className="px-5 py-2.5">Role</th>
+                  <th className="px-5 py-2.5 text-right">CVEs</th>
+                  <th className="px-5 py-2.5 text-right">Highest CVSS</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline">
@@ -169,7 +165,7 @@ function Topology() {
                   >
                     <td className="px-5 py-3">{n.node_id}</td>
                     <td className="px-5 py-3">{n.node_type}</td>
-                    <td className="px-5 py-3 font-mono text-[12px] text-muted-foreground">
+                    <td className="px-5 py-3 text-muted-foreground">
                       {n.software} {n.version}
                     </td>
                     <td className="px-5 py-3">{classification(n)}</td>

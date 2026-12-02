@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
+  buttonPrimary,
   EmptyState,
+  Facts,
   Headline,
-  Metric,
   PageHeader,
   Panel,
   Picker,
@@ -92,7 +93,8 @@ function Exposure() {
         <PageHeader
           source="simulated"
           title="Exposure"
-          description="Which routes the simulated attacker actually used, and which assets those routes keep passing through."
+          sourceDetail={`Simulated on the ${topologyLabel(topologyKey).toLowerCase()} network`}
+          description="The routes the simulated attacker used, and the assets those routes keep passing through."
           actions={<div className="w-64"><Picker label="Network" value={topologyKey} onChange={setTopologyKey} options={topologyOptions} /></div>}
         />
 
@@ -103,7 +105,7 @@ function Exposure() {
             <EmptyState
               title="Exposure is computed from a world-model run."
               action={
-                <Link to="/simulation" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+                <Link to="/simulation" className={buttonPrimary}>
                   Run a simulation
                 </Link>
               }
@@ -115,55 +117,51 @@ function Exposure() {
           <>
             {top && (
               <Headline>
-                <b>{top.nodeId}</b> sits on {percent(top.share, 0)} of the{" "}
-                {chokepoints.basedOnSuccessful ? "successful attack paths" : "observed attack paths"} in the latest run. Hardening
-                or patching it cuts off the most routes at once.
+                {top.nodeId} lies on {percent(top.share, 0)} of the{" "}
+                {chokepoints.basedOnSuccessful ? "successful attack routes" : "observed attack routes"} in the latest run. Hardening it
+                cuts off the most routes at once.
               </Headline>
             )}
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <Metric
-                label="Attack success"
-                value={percent(latest.run.success_rate)}
-                sub={`${latest.run.completed_episodes.toLocaleString()} simulated attacks`}
-                tone="destructive"
-              />
-              <Metric label="Distinct paths" value={String(latest.run.unique_paths)} sub={`top ${paths.length} listed below`} />
-              <Metric
-                label="Paths to a crown jewel"
-                value={String(paths.filter((p) => p.reachesCrownJewel).length)}
-                sub={`of the ${paths.length} listed`}
-                tone="primary"
-              />
-              <Metric
-                label="Top chokepoint"
-                value={top ? percent(top.share, 0) : "—"}
-                sub={top ? `of paths pass ${top.nodeId}` : "no intermediate hops"}
-                tone="warning"
-              />
-            </div>
+            <Facts
+              items={[
+                {
+                  label: "Attack success",
+                  value: percent(latest.run.success_rate),
+                  note: `of ${latest.run.completed_episodes.toLocaleString()} simulated attacks`,
+                  tone: "attack",
+                },
+                { label: "Different routes", value: String(latest.run.unique_paths), note: `the ${paths.length} most used are listed` },
+                {
+                  label: "Routes to a crown jewel",
+                  value: String(paths.filter((p) => p.reachesCrownJewel).length),
+                  note: `of the ${paths.length} listed`,
+                },
+                { label: "Busiest chokepoint", value: top ? percent(top.share, 0) : "—", note: top ? `of routes pass ${top.nodeId}` : "none" },
+              ]}
+            />
 
             <div className="grid gap-6 xl:grid-cols-3">
-              <Panel title="Most used attack paths" className="xl:col-span-2">
+              <Panel title="Most used attack routes (red ones reach a crown jewel)" className="xl:col-span-2">
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[640px] text-[13px]">
-                    <thead className="bg-pearl text-left text-[12px] text-muted-foreground">
+                  <table className="w-full min-w-[640px] text-[14px]">
+                    <thead className="border-b border-hairline text-left">
                       <tr>
-                        <th className="px-5 py-2.5 font-normal">#</th>
-                        <th className="px-5 py-2.5 font-normal">Route</th>
-                        <th className="px-5 py-2.5 text-right font-normal">Hops</th>
-                        <th className="px-5 py-2.5 text-right font-normal">Share of runs</th>
+                        <th className="px-5 py-2.5">Order</th>
+                        <th className="px-5 py-2.5">Route</th>
+                        <th className="px-5 py-2.5 text-right">Hops</th>
+                        <th className="px-5 py-2.5 text-right">Share of attacks</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-hairline">
                       {paths.map((p) => (
                         <tr key={p.rank}>
                           <td className="px-5 py-3 tabular">{p.rank}</td>
-                          <td className="px-5 py-3">
+                          <td className={`px-5 py-3 ${p.reachesCrownJewel ? "text-attack" : "text-muted-foreground"}`}>
                             {p.nodes.join(" → ")}
-                            {p.reachesCrownJewel && (
-                              <span className="ml-2 rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] text-destructive">
-                                reaches crown jewel
-                              </span>
+                            {p.reachesCrownJewel ? (
+                              <span className="sr-only"> (reaches a crown jewel)</span>
+                            ) : (
+                              <span>, stopped here</span>
                             )}
                           </td>
                           <td className="px-5 py-3 text-right tabular">{Math.max(0, p.nodes.length - 1)}</td>
@@ -188,15 +186,15 @@ function Exposure() {
                           <span className="tabular text-muted-foreground">{percent(row.share, 0)}</span>
                         </div>
                         <span className="mt-2 block h-1.5 rounded-full bg-muted">
-                          <span className="block h-full rounded-full bg-primary" style={{ width: `${row.share * 100}%` }} />
+                          <span className="block h-full rounded-full bg-attack" style={{ width: `${row.share * 100}%` }} />
                         </span>
                       </li>
                     ))}
                   </ul>
                 )}
-                <p className="border-t border-hairline px-5 py-2 text-[11px] text-muted-foreground">
-                  Share of {chokepoints.basedOnSuccessful ? "successful" : "listed"} paths (weighted by occurrences) that pass
-                  through each asset, excluding entry points and targets.
+                <p className="border-t border-hairline px-5 py-2.5 text-[13px] text-muted-foreground">
+                  Share of {chokepoints.basedOnSuccessful ? "successful" : "listed"} routes, weighted by how often each occurred, that
+                  pass through the asset. Entry points and targets are left out.
                 </p>
               </Panel>
             </div>
@@ -205,13 +203,13 @@ function Exposure() {
 
         <Panel title="Most vulnerable assets in the digital twin">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-[13px]">
-              <thead className="bg-pearl text-left text-[12px] text-muted-foreground">
+            <table className="w-full min-w-[560px] text-[14px]">
+              <thead className="border-b border-hairline text-left">
                 <tr>
-                  <th className="px-5 py-2.5 font-normal">Asset</th>
-                  <th className="px-5 py-2.5 font-normal">Type</th>
-                  <th className="px-5 py-2.5 text-right font-normal">CVEs</th>
-                  <th className="px-5 py-2.5 text-right font-normal">Highest CVSS</th>
+                  <th className="px-5 py-2.5">Asset</th>
+                  <th className="px-5 py-2.5">Type</th>
+                  <th className="px-5 py-2.5 text-right">CVEs</th>
+                  <th className="px-5 py-2.5 text-right">Highest CVSS</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-hairline">
@@ -219,8 +217,8 @@ function Exposure() {
                   <tr key={n.node_id}>
                     <td className="px-5 py-3">
                       {n.node_id}
-                      {n.is_critical_asset && <span className="ml-2 text-[11px] text-primary">crown jewel</span>}
-                      {n.is_entry_point && <span className="ml-2 text-[11px] text-warning">entry point</span>}
+                      {n.is_critical_asset && <span className="ml-2 text-[13px] text-muted-foreground">crown jewel</span>}
+                      {n.is_entry_point && <span className="ml-2 text-[13px] text-muted-foreground">entry point</span>}
                     </td>
                     <td className="px-5 py-3">{n.node_type}</td>
                     <td className="px-5 py-3 text-right tabular">{n.num_vulns}</td>
@@ -232,7 +230,7 @@ function Exposure() {
           </div>
         </Panel>
 
-        <Panel title="Live scanner findings" action={<SourceBadge source="live" />}>
+        <Panel title="From live scanner findings" action={<SourceBadge source="live" detail="Live data" />}>
           {liveExposure.error ? (
             <p className="p-5 text-sm text-destructive">{liveExposure.error.message}</p>
           ) : !live?.ready ? (
@@ -245,13 +243,13 @@ function Exposure() {
               {live.findings.map((finding: any) => (
                 <div key={`${finding.endpoint_id}-${finding.finding_id}`} className="flex justify-between gap-4 p-4 text-sm">
                   <span>
-                    <b>{finding.cve_id || finding.finding_id}</b> · {finding.title}
+                    <span className="font-mono text-[13px]">{finding.cve_id || finding.finding_id}</span>: {finding.title}
                     <span className="ml-2 text-muted-foreground">
-                      on {finding.endpoint_id} · {finding.source}
+                      on {finding.endpoint_id}, reported by {finding.source}
                     </span>
                   </span>
                   <span>
-                    CVSS {Number(finding.cvss_score).toFixed(1)} · {finding.fix_available ? "fix available" : "no verified fix"}
+                    CVSS {Number(finding.cvss_score).toFixed(1)}, {finding.fix_available ? "fix available" : "no verified fix"}
                   </span>
                 </div>
               ))}

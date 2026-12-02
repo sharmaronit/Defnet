@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { EmptyState, Headline, PageHeader, Panel, Shell, topologyLabel } from "@/components/soc/Shell";
 import { useBenchmark } from "@/hooks/use-api";
+import { BenchmarkDots } from "@/components/soc/Visuals";
 import type { BenchmarkSummaryRow } from "@/lib/api";
 
 export const Route = createFileRoute("/benchmark")({
@@ -63,7 +64,8 @@ function Benchmark() {
         <PageHeader
           source="simulated"
           title="Benchmark: simulation vs CVSS"
-          description="Each method picks its top-k patches, the patches are applied, and attack success is measured on held-out simulated attacks that no ranking saw."
+          sourceDetail="Simulated, on attacks the rankings never saw"
+          description="Each method picks its top patches, the patches are applied, and attack success is measured again on fresh simulated attacks."
         />
 
         {benchmark.isLoading ? (
@@ -78,8 +80,8 @@ function Benchmark() {
         ) : (
           <>
             {wins.length > 0 && (
-              <Headline tone="success">
-                When the crown jewel cannot be patched, {headlineK} simulation-ranked patches cut attack success by{" "}
+              <Headline>
+                When the crown jewel cannot be patched, the simulation's top {headlineK} patches cut attack success by{" "}
                 {wins
                   .map(
                     (w) =>
@@ -95,28 +97,40 @@ function Benchmark() {
                 <button
                   key={key}
                   onClick={() => setScenario(key)}
-                  className={`border-b-2 px-4 py-2 text-sm font-semibold transition-colors ${scenario === key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                  className={`-mb-px border-b-[3px] px-4 py-2 text-[15px] ${scenario === key ? "border-defend font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
                 >
                   {SCENARIOS[key].title}
                 </button>
               ))}
             </div>
-            <p className="text-sm text-muted-foreground">{SCENARIOS[scenario].text}</p>
+            <p className="max-w-[72ch] text-secondary-foreground">{SCENARIOS[scenario].text}</p>
+
+            {headlineK != null && (
+              <div className="panel px-5 pb-4 pt-5">
+                <p className="mb-3 text-[14px] font-medium">
+                  Drop in attack success after the top {headlineK} patches, by network
+                </p>
+                <BenchmarkDots rows={rows} scenario={scenario} k={headlineK} networkLabel={topologyLabel} />
+                <p className="mt-2 text-[13px] text-muted-foreground">
+                  Further right is better. The shaded bar is the gap between CVSS order and the simulation. Hover a dot for the exact value.
+                </p>
+              </div>
+            )}
 
             {topologies.map((t) => {
               const base = cell(scenario, t, methods[0] ?? "cvss", ks[0] ?? 1)?.baseline_success_mean ?? 0;
               return (
                 <Panel
                   key={t}
-                  title={`${topologyLabel(t)} · attack success before patching ${(base * 100).toFixed(1)}%`}
+                  title={`${topologyLabel(t)}: attack success before patching ${(base * 100).toFixed(1)}%`}
                 >
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[720px] text-[13px]">
-                      <thead className="bg-pearl text-left text-[12px] text-muted-foreground">
+                    <table className="w-full min-w-[720px] text-[14px]">
+                      <thead className="border-b border-hairline text-left">
                         <tr>
-                          <th className="px-4 py-2.5 font-normal">Patches applied</th>
+                          <th className="px-4 py-2.5">Patches applied</th>
                           {methods.map((m) => (
-                            <th key={m} className="px-4 py-2.5 text-right font-normal">
+                            <th key={m} className="px-4 py-2.5 text-right">
                               {METHOD_LABELS[m]}
                             </th>
                           ))}
@@ -133,11 +147,12 @@ function Benchmark() {
                                 const c = cell(scenario, t, m, k);
                                 const isBest = c && values[i] === best && best > 0;
                                 return (
-                                  <td key={m} className={`px-4 py-3 text-right tabular ${isBest ? "font-semibold text-success" : ""}`}>
+                                  <td key={m} className={`px-4 py-3 text-right tabular ${isBest ? "font-semibold" : "text-secondary-foreground"}`}>
                                     {c ? (
                                       <>
-                                        −{c.reduction_pp_mean.toFixed(1)} pts
-                                        <span className="ml-1 text-[11px] font-normal text-muted-foreground">
+                                        {c.reduction_pp_mean >= 0.05 ? "−" : ""}
+                                        {Math.abs(c.reduction_pp_mean).toFixed(1)} pts
+                                        <span className="ml-1 text-[12px] font-normal text-muted-foreground">
                                           ±{c.reduction_pp_std.toFixed(1)}
                                         </span>
                                       </>
@@ -158,7 +173,7 @@ function Benchmark() {
             })}
 
             <Panel title="How to read this">
-              <ul className="space-y-2 p-5 text-[13px] text-muted-foreground">
+              <ul className="max-w-[80ch] list-disc space-y-2 py-5 pl-10 pr-5 text-[14px] text-secondary-foreground">
                 <li>
                   Numbers are the drop in simulated attack success, in percentage points, after applying each method's top-k
                   patches. Higher is better. ± is the spread across {meta?.seeds?.length ?? "several"} seeds.
@@ -169,7 +184,7 @@ function Benchmark() {
                   chance of being detected on a failed exploit.
                 </li>
                 <li>
-                  <b className="text-foreground">Limitation:</b> the ground truth is DefendNet's own rule-based simulator, so the
+                  Limitation: the ground truth is DefendNet's own rule-based simulator, so the
                   rule-based ranking is scored on its own model. The GNN column shows how well the learned world model's decisions
                   match it. This is not yet validated against real incidents or penetration-test findings.
                 </li>
