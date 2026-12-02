@@ -69,3 +69,7 @@ ref_render/
 *.pptx
 defnet-slide-*.png
 DefNet_montage.webp
+
+# Runtime state written by setup_internet_access.ps1 (contains the ingest key)
+tools/sysmon/internet_publish/internet_access_state.json
+
