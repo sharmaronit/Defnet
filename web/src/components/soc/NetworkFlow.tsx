@@ -44,6 +44,20 @@ export const SEVERITY = [
   { key: "high", label: "High (7 to 8.9)", min: 7, fill: "#e11d48", ink: "#ffffff" },
   { key: "critical", label: "Critical (9 and up)", min: 9, fill: "#9f1239", ink: "#ffffff" },
 ] as const;
+/** CVSS number on its severity colour. */
+export function CvssBadge({ cvss }: { cvss: number | undefined | null }) {
+  const sev = severityOf(cvss);
+  return (
+    <span
+      className="inline-flex min-w-[36px] justify-center rounded px-1.5 py-0.5 text-[12px] font-semibold tabular"
+      style={{ backgroundColor: sev.fill, color: sev.ink }}
+      title={sev.label}
+    >
+      {(cvss ?? 0) > 0 ? (cvss ?? 0).toFixed(1) : "–"}
+    </span>
+  );
+}
+
 export function severityOf(cvss: number | undefined | null) {
   const v = cvss ?? 0;
   if (v <= 0) return SEVERITY[0];
@@ -186,6 +200,7 @@ export function NetworkFlow({
   legend = true,
   severity = false,
   highlight,
+  nodeTraffic,
 }: {
   nodes: FlowNode[];
   edges: FlowEdge[];
@@ -204,6 +219,8 @@ export function NetworkFlow({
   severity?: boolean;
   /** When set, only these nodes stay at full strength (search / filters). */
   highlight?: Set<string> | null | undefined;
+  /** Share of attacks passing each node; internal nodes get an amber chokepoint ring. */
+  nodeTraffic?: Record<string, number> | undefined;
 }) {
   const [hover, setHover] = useState<string | null>(null);
   const { placed, columns, width, height, lastCol, hasJewels } = useMemo(
@@ -363,6 +380,25 @@ export function NetworkFlow({
               aria-label={`${n.node_id}${n.is_critical_asset ? ", crown jewel" : n.is_entry_point ? ", entry point" : ""}${onRoute ? `, attack step ${step}` : ""}`}
               className={onSelect ? "cursor-pointer outline-none" : ""}
             >
+              {(() => {
+                const share = nodeTraffic?.[n.node_id] ?? 0;
+                if (!nodeTraffic || share < 0.03 || n.is_entry_point || n.is_critical_asset)
+                  return null;
+                const pad = 3 + Math.min(1, share / 0.25) * 7;
+                return (
+                  <rect
+                    x={-pad}
+                    y={-pad}
+                    width={CARD_W + pad * 2}
+                    height={CARD_H + pad * 2}
+                    rx={9 + pad}
+                    fill="none"
+                    stroke="var(--chart-4)"
+                    strokeOpacity={0.35 + Math.min(1, share / 0.25) * 0.5}
+                    strokeWidth={pad}
+                  />
+                );
+              })()}
               <rect
                 width={CARD_W}
                 height={CARD_H}
@@ -411,6 +447,19 @@ export function NetworkFlow({
                   : (n.node_type ?? "asset")}
                 {!severity && n.max_cvss != null ? `, CVSS ${n.max_cvss.toFixed(1)}` : ""}
               </text>
+              {nodeTraffic &&
+                !n.is_entry_point &&
+                !n.is_critical_asset &&
+                (nodeTraffic[n.node_id] ?? 0) >= 0.03 && (
+                  <text
+                    x={CARD_W - 8}
+                    y={16}
+                    textAnchor="end"
+                    className="fill-foreground text-[11px] font-semibold"
+                  >
+                    {Math.round((nodeTraffic[n.node_id] ?? 0) * 100)}%
+                  </text>
+                )}
               {n.is_entry_point && !onRoute && (
                 <LogIn
                   x={CARD_W - 20}
@@ -524,6 +573,24 @@ export function NetworkFlow({
           <span className="flex items-center gap-1.5">
             <Crosshair className="h-3.5 w-3.5" /> Crown jewel
           </span>
+          {nodeTraffic && (
+            <span className="flex items-center gap-2">
+              <svg width="22" height="14" aria-hidden="true">
+                <rect
+                  x="2"
+                  y="2"
+                  width="18"
+                  height="10"
+                  rx="4"
+                  fill="none"
+                  stroke="var(--chart-4)"
+                  strokeWidth="3"
+                  strokeOpacity="0.7"
+                />
+              </svg>
+              Chokepoint: thicker ring = more attacks pass through
+            </span>
+          )}
           {severity && (
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               Highest CVSS:

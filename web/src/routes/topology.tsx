@@ -3,7 +3,13 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { PageHeader, Picker, Shell, topologyLabel } from "@/components/soc/Shell";
 import { ChartCard, HBars } from "@/components/soc/Charts";
-import { NetworkFlow, SEVERITY, severityOf, type FlowNode } from "@/components/soc/NetworkFlow";
+import {
+  CvssBadge,
+  NetworkFlow,
+  SEVERITY,
+  severityOf,
+  type FlowNode,
+} from "@/components/soc/NetworkFlow";
 import { useLatestSavedRun, usePatchResults, useTopologies, useTopology } from "@/hooks/use-api";
 import { percent, pp } from "@/lib/format";
 
@@ -43,19 +49,6 @@ function role(n: TwinNode) {
 }
 
 type SortKey = "node_id" | "node_type" | "num_vulns" | "max_cvss" | "share";
-
-function CvssBadge({ cvss }: { cvss: number | undefined }) {
-  const sev = severityOf(cvss);
-  return (
-    <span
-      className="inline-flex min-w-[36px] justify-center rounded px-1.5 py-0.5 text-[12px] font-semibold tabular"
-      style={{ backgroundColor: sev.fill, color: sev.ink }}
-      title={sev.label}
-    >
-      {(cvss ?? 0) > 0 ? (cvss ?? 0).toFixed(1) : "–"}
-    </span>
-  );
-}
 
 function Topology() {
   const [topologyKey, setTopologyKey] = useState("enterprise_20n");
