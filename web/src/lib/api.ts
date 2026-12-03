@@ -310,6 +310,22 @@ export async function sendEndpointCommand(
   return res.json();
 }
 
+/** Forget a laptop and everything it sent. The server refuses while it is quarantined. */
+export async function removeEndpoint(
+  endpointId: string,
+  reason: string,
+  requestedBy: string,
+  responseKey: string,
+): Promise<{ endpoint_id: string; removed: Record<string, number> }> {
+  const query = new URLSearchParams({ reason, requested_by: requestedBy });
+  const res = await fetch(`${API_BASE}/endpoints/${encodeURIComponent(endpointId)}?${query}`, {
+    method: "DELETE",
+    headers: { "X-API-Key": responseKey },
+  });
+  if (!res.ok) throw new Error(await errorMessage(res, "Unable to remove the laptop"));
+  return res.json();
+}
+
 export async function resolveIncident(
   incidentId: string,
   resolvedBy: string,

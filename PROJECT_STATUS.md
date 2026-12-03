@@ -1,6 +1,6 @@
 # DefendNet: project status and next steps
 
-_Last updated: 2026-12-03. Update this file at the end of every working session._
+_Last updated: 2026-12-04. Update this file at the end of every working session._
 
 ## What DefendNet is
 
@@ -47,7 +47,7 @@ Website pages: Overview, Topology (digital twin), Simulation (attack replay), Ex
    - Options: `/quiet`, `/uninstall`, `/check`, `/server=`, `/key=`, `/name=`, `/sysmon`.
    - Exit codes: 0 ok, 1 failed, 2 bad arguments, 3 server or key rejected, 4 another setup already running.
    - Logs to `C:\ProgramData\DefendNet\Agent\logs\setup.log`; the agent logs to `agent.log` in the same folder.
-6. **Removing a laptop:** `DELETE /api/endpoints/{id}` with the response key. Refused while the laptop is quarantined.
+6. **Removing a laptop:** the **Remove** button on the website's Endpoints page, or `DELETE /api/endpoints/{id}?reason=…&requested_by=…` with the response key. It deletes the laptop's events, reports, commands and alerts. It's refused while the laptop is quarantined. The removal is recorded as a notification, which stays after the data is gone.
 
 ## Current state (2026-12-03)
 
@@ -57,6 +57,7 @@ Website pages: Overview, Topology (digital twin), Simulation (attack replay), Ex
 - One-setup-at-a-time lock (exit 4), step-by-step setup log, app reopening after a quiet update.
 - App redesign (website style) and smooth animations. A refresh is about 1.5 ms (was 38 ms); the sidebar slides at about 50 fps.
 - Test laptop `agent-test-pc` and its test reports deleted. Only the office PC is registered.
+- Website **Remove** button for laptops (2026-12-04): backend test, TypeScript check and production build pass, and the website forwards the call to the backend (401 without a key). It hasn't been clicked in a browser yet.
 - The office PC's own agent intentionally talks to `http://127.0.0.1:8010`. The laptop installer in `dist/` points at the Tailscale address.
 - All Python tests pass: `.runtime-python310\python.exe -m unittest discover -s tests -t .`
 
@@ -73,10 +74,9 @@ Website pages: Overview, Topology (digital twin), Simulation (attack replay), Ex
 
    Then check that it appears on Telemetry/Endpoints, that a report from its app arrives, and that quarantine blocks the office PC but not the internet. Restore afterwards. Fix whatever breaks.
 2. **Per-laptop keys (phase 2).** Today every laptop shares one telemetry key. Add one-time enrolment codes that IT creates on the website; each laptop swaps its code for its own key, and IT can revoke one laptop without touching the others. Needs an Enroll/Revoke UI on the website.
-3. **"Remove laptop" button** on the website's Endpoints page, next to Quarantine, with a confirmation step. The API already exists.
-4. **Mac agent.** Macs only send a heartbeat today (no quarantine). A real agent would forward events and quarantine using the Mac firewall (`pf`). Needs a Mac to test on.
-5. **Signed installer.** SmartScreen warns about the unsigned setup. Needs a code-signing certificate (paid); the user decides.
-6. Later phases from the rollout plan:
+3. **Mac agent.** Macs only send a heartbeat today (no quarantine). A real agent would forward events and quarantine using the Mac firewall (`pf`). Needs a Mac to test on.
+4. **Signed installer.** SmartScreen warns about the unsigned setup. Needs a code-signing certificate (paid); the user decides.
+5. Later phases from the rollout plan:
    - offices and network context, offline queue;
    - Postgres, job workers, SSO, signed commands;
    - one digital twin per office.

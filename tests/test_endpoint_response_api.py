@@ -146,8 +146,14 @@ class EndpointResponseApiTests(unittest.TestCase):
         with sqlite3.connect(database.DB_PATH) as conn:
             conn.execute("UPDATE endpoint_agents SET quarantined = 0 WHERE endpoint_id = 'old-test-pc'")
 
-        removed = self.client.delete("/api/endpoints/old-test-pc", headers=response_headers)
+        removed = self.client.delete(
+            "/api/endpoints/old-test-pc?reason=Retired%20test%20machine&requested_by=security_architect",
+            headers=response_headers,
+        )
         self.assertEqual(removed.status_code, 200)
+        notes = self.client.get("/api/notifications").json()
+        note_list = notes.get("notifications", notes) if isinstance(notes, dict) else notes
+        self.assertTrue(any("Retired test machine" in n["message"] and "security_architect" in n["message"] for n in note_list))
         self.assertEqual(removed.json()["removed"]["endpoint_agents"], 1)
         self.assertEqual(removed.json()["removed"]["telemetry_events"], 1)
         remaining = [e["endpoint_id"] for e in self.client.get("/api/endpoints").json()["endpoints"]]

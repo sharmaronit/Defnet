@@ -100,6 +100,20 @@ export function useEndpointCommand() {
   });
 }
 
+export function useRemoveEndpoint() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { endpointId: string; reason: string; requestedBy: string; responseKey: string }) =>
+      api.removeEndpoint(params.endpointId, params.reason, params.requestedBy, params.responseKey),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["endpoints"] });
+      queryClient.invalidateQueries({ queryKey: ["telemetry-events"] });
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      queryClient.invalidateQueries({ queryKey: ["reality-topology"] });
+    },
+  });
+}
+
 export function useResolveIncident() {
   const queryClient = useQueryClient();
   return useMutation({

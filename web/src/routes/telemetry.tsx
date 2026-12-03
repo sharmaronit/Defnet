@@ -8,6 +8,7 @@ import {
   useEndpointCommand,
   useEndpoints,
   useRealityTopology,
+  useRemoveEndpoint,
   useResolveIncident,
   useServerLink,
   useTelemetryEvents,
@@ -189,6 +190,7 @@ function Telemetry() {
   const command = useEndpointCommand();
   const resolveIncident = useResolveIncident();
   const serverLink = useServerLink();
+  const removeEndpoint = useRemoveEndpoint();
 
   const endpoints = endpointQuery.data?.endpoints ?? [];
   const ids = new Set(endpoints.map((e) => e.endpoint_id));
@@ -223,6 +225,19 @@ function Telemetry() {
         command.mutateAsync({ endpointId: e.endpoint_id, action: lift ? "restore" : "quarantine", reason, requestedBy: role, responseKey: key }),
     };
   };
+
+  const removeAction = (e: EndpointAgent): PendingAction => ({
+    title: `Remove ${e.hostname}`,
+    explain:
+      "Deletes this laptop from DefendNet with everything it sent: events, user reports, alerts and command history. " +
+      "This can't be undone. If the agent is still installed, the laptop reappears at its next check-in, so uninstall it first " +
+      "(Settings → Apps → DefendNet Agent).",
+    confirm: "Remove laptop",
+    run: (key, reason) =>
+      removeEndpoint
+        .mutateAsync({ endpointId: e.endpoint_id, reason, requestedBy: role, responseKey: key })
+        .then(() => setSelectedId(null)),
+  });
 
   return (
     <Shell>
@@ -358,6 +373,14 @@ function Telemetry() {
                         ) : (
                           <span className="self-center text-[13px] text-muted-foreground">Heartbeat-only agent, can't be quarantined</span>
                         )}
+                        <button
+                          className={buttonQuiet}
+                          disabled={selected.quarantined}
+                          title={selected.quarantined ? "Lift the quarantine first: the laptop would keep its firewall rules" : "Remove this laptop and its data from DefendNet"}
+                          onClick={() => setPending(removeAction(selected))}
+                        >
+                          Remove
+                        </button>
                       </div>
                     )}
                   </div>

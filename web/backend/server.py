@@ -1642,17 +1642,30 @@ def request_endpoint_command(
 
 
 @app.delete("/api/endpoints/{endpoint_id}")
-def remove_endpoint(endpoint_id: str, request: Request) -> dict:
+def remove_endpoint(
+    endpoint_id: str,
+    request: Request,
+    reason: str = Query(default="", max_length=500),
+    requested_by: str = Query(default="", max_length=128),
+) -> dict:
     """Forget a laptop (a test machine, or one that was retired). Needs the response key,
     like quarantine. Refused while it is quarantined: its firewall rules would be left
-    in place with no way to send it a restore."""
-    _verify_response_auth(request)
+    in place with no way to send it a restore. The removal itself is kept as a
+    notification, since the laptop's own records go with it."""
+    role = _verify_response_auth(request)
     endpoint = get_endpoint(endpoint_id)
     if not endpoint:
         raise HTTPException(status_code=404, detail="Endpoint not found")
     if endpoint.get("quarantined"):
-        raise HTTPException(status_code=409, detail="Restore this endpoint before removing it.")
+        raise HTTPException(status_code=409, detail="Lift the quarantine on this laptop before removing it.")
     removed = delete_endpoint(endpoint_id)
+    who = requested_by.strip() or role
+    create_notification(
+        "endpoint_removed", "info", "Laptop removed",
+        f"{endpoint.get('hostname') or endpoint_id} ({endpoint_id}) removed by {who}"
+        + (f": {reason.strip()}" if reason.strip() else "")
+        + f". {removed.get('telemetry_events', 0)} events deleted.",
+    )
     return {"endpoint_id": endpoint_id, "removed": removed}
 
 
