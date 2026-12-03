@@ -17,7 +17,9 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Globalization;
@@ -279,6 +281,15 @@ namespace DefendNet.Tray
                 using (SolidBrush b = new SolidBrush(p.Card)) g.FillPath(b, path);
                 using (Pen pen = new Pen(border, Math.Max(1f, Theme.Scale))) g.DrawPath(pen, path);
             }
+        }
+
+        /// <summary>Blend from a to b (t = 0..1), alpha included.</summary>
+        public static Color Mix(Color a, Color b, float t)
+        {
+            t = Math.Max(0f, Math.Min(1f, t));
+            return Color.FromArgb(
+                (int)Math.Round(a.A + (b.A - a.A) * t), (int)Math.Round(a.R + (b.R - a.R) * t),
+                (int)Math.Round(a.G + (b.G - a.G) * t), (int)Math.Round(a.B + (b.B - a.B) * t));
         }
 
         public static void Dot(Graphics g, Color c, float cx, float cy, float size)
@@ -676,11 +687,107 @@ namespace DefendNet.Tray
         }
     }
 
+    // ---------------------------------------------------------------- motion
+
+    /// <summary>One clock for every animation in the app. Animations are timed by the
+    /// clock, not by frames, so a slow frame never makes one drag; they ease out like
+    /// the website's. While anything moves, Windows' timer runs at 1 ms (otherwise
+    /// ticks are ~16 ms apart and uneven); it goes back to normal when all stop.
+    /// Turned off when Windows' "Show animations" setting is off.</summary>
+    public static class Motion
+    {
+        class Job
+        {
+            public object Key;
+            public double Ms;
+            public Stopwatch Clock;
+            public Action<float> Step;
+            public Action Done;
+            public Func<float, float> Ease;
+        }
+
+        static readonly List<Job> Jobs = new List<Job>();
+        static readonly System.Windows.Forms.Timer Clock = new System.Windows.Forms.Timer();
+        static bool fastTimer;
+
+        [DllImport("winmm.dll")] static extern int timeBeginPeriod(int ms);
+        [DllImport("winmm.dll")] static extern int timeEndPeriod(int ms);
+        [DllImport("user32.dll")] static extern bool SystemParametersInfo(int action, int param, ref bool value, int ini);
+
+        static Motion()
+        {
+            Clock.Interval = 10;
+            Clock.Tick += delegate { Tick(); };
+        }
+
+        public static float EaseOut(float t) { float u = 1 - t; return 1 - u * u * u; }
+        public static float Linear(float t) { return t; }
+
+        /// <summary>False when the user turned animations off in Windows settings.</summary>
+        public static bool Enabled
+        {
+            get
+            {
+                bool on = true;
+                try { SystemParametersInfo(0x1042 /* SPI_GETCLIENTAREAANIMATION */, 0, ref on, 0); } catch (Exception) { }
+                return on;
+            }
+        }
+
+        /// <summary>Animate over ms milliseconds, calling step with 0..1 (eased). A new
+        /// animation with the same key replaces the running one, which then never
+        /// calls its done.</summary>
+        public static void Run(object key, int ms, Action<float> step, Action done = null, Func<float, float> ease = null)
+        {
+            Jobs.RemoveAll(j => Equals(j.Key, key));
+            if (ms <= 0 || !Enabled)
+            {
+                Safe(step, 1f);
+                if (done != null) done();
+                return;
+            }
+            Job job = new Job { Key = key, Ms = ms, Clock = Stopwatch.StartNew(), Step = step, Done = done, Ease = ease ?? EaseOut };
+            Jobs.Add(job);
+            if (!Clock.Enabled)
+            {
+                if (!fastTimer) { try { timeBeginPeriod(1); fastTimer = true; } catch (Exception) { } }
+                Clock.Start();
+            }
+        }
+
+        public static void Stop(object key) { Jobs.RemoveAll(j => Equals(j.Key, key)); }
+
+        static void Tick()
+        {
+            foreach (Job job in Jobs.ToArray())
+            {
+                float t = (float)Math.Min(1.0, job.Clock.Elapsed.TotalMilliseconds / job.Ms);
+                Safe(job.Step, job.Ease(t));
+                if (t >= 1f && Jobs.Remove(job) && job.Done != null)
+                {
+                    try { job.Done(); } catch (ObjectDisposedException) { }
+                }
+            }
+            if (Jobs.Count == 0)
+            {
+                Clock.Stop();
+                if (fastTimer) { try { timeEndPeriod(1); } catch (Exception) { } fastTimer = false; }
+            }
+        }
+
+        static void Safe(Action<float> step, float v)
+        {
+            try { step(v); } catch (ObjectDisposedException) { }
+        }
+    }
+
     // -------------------------------------------------------------- controls
 
     /// <summary>Base for custom-painted controls: double-buffered, themed.</summary>
     public class Surface : Control
     {
+        string painted;
+
         public Surface()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint |
@@ -689,6 +796,32 @@ namespace DefendNet.Tray
 
         protected static int Px(float v) { return Theme.Px(v); }
         protected virtual Color Underlay { get { return Theme.P.Bg; } }
+
+        /// <summary>A summary of what this control shows. Controls whose content comes
+        /// from the agent override it, so a refresh repaints only what changed.</summary>
+        protected virtual string Signature { get { return ""; } }
+
+        /// <summary>Repaint if the content changed since the last call.</summary>
+        public void Sync()
+        {
+            string s = Signature;
+            if (s == painted) return;
+            painted = s;
+            Invalidate();
+        }
+
+        /// <summary>0..1, eased towards 1 while the pointer is over the control.</summary>
+        protected float Hot;
+        protected bool TracksHover;
+
+        protected override void OnMouseEnter(EventArgs e) { if (TracksHover) FadeHover(1f); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { if (TracksHover) FadeHover(0f); base.OnMouseLeave(e); }
+
+        void FadeHover(float to)
+        {
+            float from = Hot;
+            Motion.Run(Tuple.Create<object, string>(this, "hover"), to > from ? 120 : 200, v => { Hot = from + (to - from) * v; Invalidate(); });
+        }
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -705,8 +838,9 @@ namespace DefendNet.Tray
     {
         public bool Primary;
         public string Icon;
-        bool hover;
         public Color? On;
+        bool spinning;
+        float angle;
 
         public PillButton(string text, bool primary, string icon)
         {
@@ -716,6 +850,31 @@ namespace DefendNet.Tray
             Cursor = Cursors.Hand;
             Height = Px(38);
             TabStop = true;
+            TracksHover = true;
+        }
+
+        /// <summary>Turns the icon continuously (used while "Checking...").</summary>
+        public bool Spinning
+        {
+            get { return spinning; }
+            set
+            {
+                if (spinning == value) return;
+                spinning = value;
+                if (value) Spin();
+                else
+                {
+                    Motion.Stop(Tuple.Create<object, string>(this, "spin"));
+                    angle = 0;
+                    Invalidate();
+                }
+            }
+        }
+
+        void Spin()
+        {
+            if (!spinning) return;
+            Motion.Run(Tuple.Create<object, string>(this, "spin"), 900, v => { angle = v * 360f; Invalidate(); }, Spin, Motion.Linear);
         }
 
         protected override Color Underlay { get { return On.HasValue ? On.Value : Theme.P.Bg; } }
@@ -725,8 +884,6 @@ namespace DefendNet.Tray
             get { return (int)Ui.Width(Text, Typeface.Get(9.75f, 500)) + Px(Icon == null ? 36 : 58); }
         }
 
-        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
         protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
         protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
 
@@ -734,7 +891,8 @@ namespace DefendNet.Tray
         {
             Palette p = Theme.P;
             RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-            Color bg = Primary ? (hover && Enabled ? p.PrimaryHover : p.Primary) : (hover && Enabled ? p.Muted : p.Card);
+            float hot = Enabled ? Hot : 0f;
+            Color bg = Primary ? Ui.Mix(p.Primary, p.PrimaryHover, hot) : Ui.Mix(p.Card, p.Muted, hot);
             Color fg = Primary ? p.PrimaryFg : p.Fg;
             if (!Enabled) { bg = Color.FromArgb(Primary ? 120 : 255, bg); fg = Color.FromArgb(140, fg); }
             using (GraphicsPath path = Ui.Round(r, Px(8)))
@@ -746,7 +904,19 @@ namespace DefendNet.Tray
             float tw = Ui.Width(Text, font);
             float iw = Icon == null ? 0 : Px(16) + Px(8);
             float x = (Width - tw - iw) / 2;
-            if (Icon != null) Glyph.Draw(g, Icon, new RectangleF(x, (Height - Px(16)) / 2f, Px(16), Px(16)), fg);
+            if (Icon != null)
+            {
+                RectangleF ir = new RectangleF(x, (Height - Px(16)) / 2f, Px(16), Px(16));
+                if (angle != 0)
+                {
+                    GraphicsState saved = g.Save();
+                    g.TranslateTransform(ir.X + ir.Width / 2, ir.Y + ir.Height / 2);
+                    g.RotateTransform(angle);
+                    Glyph.Draw(g, Icon, new RectangleF(-ir.Width / 2, -ir.Height / 2, ir.Width, ir.Height), fg);
+                    g.Restore(saved);
+                }
+                else Glyph.Draw(g, Icon, ir, fg);
+            }
             Ui.Text(g, Text, font, fg, new RectangleF(x + iw, 0, tw + 4, Height));
         }
 
@@ -786,6 +956,11 @@ namespace DefendNet.Tray
         public List<int> Series;
         public Color SeriesColor;
 
+        protected override string Signature
+        {
+            get { return Label + "|" + Value + "|" + Sub + "|" + SeriesColor.ToArgb() + "|" + (Series == null ? "" : string.Join(",", Series)); }
+        }
+
         protected override void Draw(Graphics g)
         {
             Palette p = Theme.P;
@@ -822,6 +997,11 @@ namespace DefendNet.Tray
         }
 
         // Buttons move under the text when the title would not fit beside them.
+        protected override string Signature
+        {
+            get { return Reading == null ? "" : Reading.Health + "|" + Reading.Title + "|" + Reading.Detail + "|" + ReasonLine; }
+        }
+
         bool Stacked
         {
             get
@@ -936,6 +1116,22 @@ namespace DefendNet.Tray
 
         IEnumerable<Dictionary<string, object>> Shown { get { return Items.Take(Max); } }
 
+        // What the card shows, including "3 min ago" texts, so it repaints when those tick over.
+        protected override string Signature
+        {
+            get
+            {
+                StringBuilder s = new StringBuilder();
+                foreach (Dictionary<string, object> item in Shown)
+                {
+                    DateTime? t = Reading.Time(item, "time");
+                    s.Append(Json.Str(item, "kind", "")).Append('|').Append(Json.Str(item, "text", "")).Append('|')
+                     .Append(Reading.Ago(t)).Append('|').Append(Day(t)).Append('\n');
+                }
+                return s.ToString();
+            }
+        }
+
         /// <summary>The agent logs raw error text for IT; show the laptop user what it means.</summary>
         public static string Plain(string text)
         {
@@ -1049,6 +1245,11 @@ namespace DefendNet.Tray
     {
         public List<KeyValuePair<string, string>> Rows = new List<KeyValuePair<string, string>>();
 
+        protected override string Signature
+        {
+            get { return string.Join("\n", Rows.Select(r => r.Key + "=" + r.Value)); }
+        }
+
         public int PreferredHeight { get { return HeaderHeight + Rows.Count * Px(36) + Px(8); } }
 
         protected override void DrawBody(Graphics g, RectangleF body)
@@ -1100,7 +1301,7 @@ namespace DefendNet.Tray
     public class OptionTile : Surface
     {
         public readonly Category Category;
-        bool selected, hover;
+        bool selected;
         public event EventHandler Picked;
 
         public OptionTile(Category c)
@@ -1108,6 +1309,7 @@ namespace DefendNet.Tray
             Category = c;
             Cursor = Cursors.Hand;
             Height = Px(74);
+            TracksHover = true;
         }
 
         public bool Selected
@@ -1117,8 +1319,6 @@ namespace DefendNet.Tray
         }
 
         protected override Color Underlay { get { return Theme.P.Card; } }
-        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
-        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
 
         protected override void OnClick(EventArgs e)
         {
@@ -1132,8 +1332,8 @@ namespace DefendNet.Tray
             RectangleF r = new RectangleF(1, 1, Width - 2.5f, Height - 2.5f);
             using (GraphicsPath path = Ui.Round(r, Px(8)))
             {
-                using (SolidBrush b = new SolidBrush(selected ? (p.Dark ? p.Muted : Color.FromArgb(250, 250, 250)) : hover ? p.Muted : p.Card)) g.FillPath(b, path);
-                using (Pen pen = new Pen(selected ? p.Fg : p.Border, selected ? 1.75f * Theme.Scale : Math.Max(1f, Theme.Scale))) g.DrawPath(pen, path);
+                using (SolidBrush b = new SolidBrush(selected ? (p.Dark ? p.Muted : Color.FromArgb(250, 250, 250)) : Ui.Mix(p.Card, p.Muted, Hot))) g.FillPath(b, path);
+                using (Pen pen = new Pen(selected ? p.Fg : Ui.Mix(p.Border, p.MutedFg, Hot * 0.35f), selected ? 1.75f * Theme.Scale : Math.Max(1f, Theme.Scale))) g.DrawPath(pen, path);
             }
             Glyph.Draw(g, Category.Glyph, new RectangleF(Px(16), Px(16), Px(20), Px(20)), p.Fg);
             float x = Px(48);
@@ -1217,6 +1417,8 @@ namespace DefendNet.Tray
         public string Title, Description;
         public Health Health = Health.Unknown;
 
+        protected override string Signature { get { return Title + "|" + Description + "|" + Health; } }
+
         protected override void Draw(Graphics g)
         {
             Palette p = Theme.P;
@@ -1261,12 +1463,16 @@ namespace DefendNet.Tray
         {
             Last = r;
             Header.Health = r == null ? Health.Unknown : r.Health;
-            Header.Invalidate();
         }
+
+        // Hidden pages (and every page while the window is closed) skip layout until
+        // they are shown: laying out all five on each refresh or resize was the stutter.
+        bool stale = true;
 
         public void Relayout()
         {
-            if (Width <= 0) return;
+            if (Width <= 0 || !Visible) { stale = true; return; }
+            stale = false;
             int pad = Px(32);
             // Width always leaves room for the scrollbar, so it appearing never pushes content sideways.
             int w = Math.Min(Width - SystemInformation.VerticalScrollBarWidth - pad * 2, Px(1100));
@@ -1274,10 +1480,29 @@ namespace DefendNet.Tray
             int y = AutoScrollPosition.Y + Px(28);
             Header.SetBounds(x, y, w, Px(84));
             int bottom = LayoutBody(x, y + Px(96), w);
-            AutoScrollMinSize = new Size(0, bottom - AutoScrollPosition.Y + Px(32));
-            // Re-measure now that the controls moved, or a shrink leaves a stale horizontal bar.
-            PerformLayout();
-            foreach (Control c in Controls) c.Invalidate();
+            Size min = new Size(0, bottom - AutoScrollPosition.Y + Px(32));
+            if (min != AutoScrollMinSize)
+            {
+                AutoScrollMinSize = min;
+                // Re-measure now that the controls moved, or a shrink leaves a stale horizontal bar.
+                PerformLayout();
+            }
+        }
+
+        /// <summary>After new data: lay out, then repaint only the cards whose content changed.</summary>
+        protected void Commit()
+        {
+            Relayout();
+            SyncAll(this);
+        }
+
+        static void SyncAll(Control parent)
+        {
+            foreach (Control c in parent.Controls)
+            {
+                Surface s = c as Surface;
+                if (s != null) s.Sync();
+            }
         }
 
         protected abstract int LayoutBody(int x, int y, int w);
@@ -1286,6 +1511,43 @@ namespace DefendNet.Tray
         {
             base.OnResize(e);
             Relayout();
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            if (Visible && stale)
+            {
+                Relayout();
+                SyncAll(this);
+            }
+        }
+
+        // ---- smooth wheel scrolling: each notch eases towards a target instead of jumping
+        float scrollGoal;
+        bool wheeling;
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            int max = Math.Max(0, DisplayRectangle.Height - ClientSize.Height);
+            if (max == 0) { base.OnMouseWheel(e); return; }
+            HandledMouseEventArgs handled = e as HandledMouseEventArgs;
+            if (handled != null) handled.Handled = true;
+            int start = -AutoScrollPosition.Y;
+            if (!wheeling) scrollGoal = start;
+            scrollGoal = Math.Max(0, Math.Min(max, scrollGoal - e.Delta / 120f * Px(110)));
+            float goal = scrollGoal;
+            wheeling = true;
+            Motion.Run(Tuple.Create<object, string>(this, "scroll"), 260,
+                v => AutoScrollPosition = new Point(0, (int)Math.Round(start + (goal - start) * v)),
+                () => wheeling = false);
+        }
+
+        public void ScrollToTop()
+        {
+            Motion.Stop(Tuple.Create<object, string>(this, "scroll"));
+            wheeling = false;
+            AutoScrollPosition = Point.Empty;
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -1324,6 +1586,7 @@ namespace DefendNet.Tray
         {
             hero.Check.Enabled = !busy;
             hero.Check.Text = busy ? "Checking..." : "Check connection";
+            hero.Check.Spinning = busy;
         }
 
         public override void Render(Reading r)
@@ -1358,7 +1621,7 @@ namespace DefendNet.Tray
                 new KeyValuePair<string, string>("Tailscale address", on ? Json.Str(d, "tailnet_ip", "Not connected") : "–"),
                 new KeyValuePair<string, string>("Agent version", on ? Json.Str(d, "version", "–") : "–"),
             };
-            Relayout();
+            Commit();
         }
 
         protected override int LayoutBody(int x, int y, int w)
@@ -1403,7 +1666,7 @@ namespace DefendNet.Tray
         {
             base.Render(r);
             all.Items = r.Data == null ? new List<Dictionary<string, object>>() : Reading.Items(r.Data, "activity");
-            Relayout();
+            Commit();
         }
 
         protected override int LayoutBody(int x, int y, int w)
@@ -1562,7 +1825,7 @@ namespace DefendNet.Tray
 
         public void Highlight()
         {
-            if (cards.Count > 0) cards[0].Fresh = true;
+            if (cards.Count > 0) { cards[0].Fresh = true; cards[0].Invalidate(); }
         }
 
         protected override int LayoutBody(int x, int y, int w)
@@ -1689,7 +1952,7 @@ namespace DefendNet.Tray
                 new KeyValuePair<string, string>("Live detection", on && Json.Bool(d, "sysmon_installed", false) ? "Sysmon and Defender" : "Defender only"),
                 new KeyValuePair<string, string>("Windows", AgentInfo.WindowsName()),
             };
-            Relayout();
+            Commit();
         }
 
         protected override int LayoutBody(int x, int y, int w)
@@ -1739,39 +2002,62 @@ namespace DefendNet.Tray
         public event EventHandler Toggled;
         string hover;
         bool collapsed;
-        readonly System.Windows.Forms.Timer anim = new System.Windows.Forms.Timer();
-        int target;
+        readonly Dictionary<string, float> hot = new Dictionary<string, float>();
 
         public int Expanded { get { return Px(232); } }
         public int Narrow { get { return Px(68); } }
+        public int TargetWidth { get { return collapsed ? Narrow : Expanded; } }
 
         public NavBar()
         {
             Width = Expanded;
-            target = Width;
-            anim.Interval = 12;
-            anim.Tick += delegate
-            {
-                int step = Math.Max(Px(12), Math.Abs(target - Width) / 3);
-                Width = Width < target ? Math.Min(target, Width + step) : Math.Max(target, Width - step);
-                if (Width == target) anim.Stop();
-            };
         }
 
+        /// <summary>The window animates the width (see MainWindow.ArrangeNav).</summary>
         public bool Collapsed
         {
             get { return collapsed; }
             set
             {
+                if (collapsed == value) return;
                 collapsed = value;
-                target = value ? Narrow : Expanded;
-                anim.Start();
                 if (Toggled != null) Toggled(this, EventArgs.Empty);
             }
         }
 
+        float HotOf(string key)
+        {
+            float v;
+            return key != null && hot.TryGetValue(key, out v) ? v : 0f;
+        }
+
+        void SetHover(string key)
+        {
+            if (key == hover) return;
+            string old = hover;
+            hover = key;
+            Cursor = key == null ? Cursors.Default : Cursors.Hand;
+            FadeItem(old, 0f);
+            FadeItem(key, 1f);
+        }
+
+        void FadeItem(string key, float to)
+        {
+            if (key == null) return;
+            float from = HotOf(key);
+            Motion.Run(Tuple.Create<object, string>(this, key), to > from ? 120 : 220, v =>
+            {
+                hot[key] = from + (to - from) * v;
+                RectangleF r;
+                if (Hits().TryGetValue(key, out r)) Invalidate(Rectangle.Inflate(Rectangle.Round(r), 2, 2));
+            });
+        }
+
         protected override Color Underlay { get { return Theme.P.Nav; } }
-        bool Labels { get { return Width > Px(150); } }
+        // Labels fade with the width while the bar collapses or expands, instead of popping.
+        float LabelAlpha { get { return Math.Max(0f, Math.Min(1f, (Width - Px(130)) / (float)(Expanded - Px(130)))); } }
+        bool Labels { get { return LabelAlpha > 0.02f; } }
+        Color Faded(Color c) { return Color.FromArgb((int)(c.A * LabelAlpha), c); }
 
         Dictionary<string, RectangleF> Hits()
         {
@@ -1783,7 +2069,7 @@ namespace DefendNet.Tray
                 if (it.Group != group)
                 {
                     y += group == null ? Px(8) : Px(18);
-                    if (Labels) y += Px(24);
+                    y += Px(24) * LabelAlpha;
                     group = it.Group;
                 }
                 hits[it.Key] = new RectangleF(Px(10), y, Width - Px(20), Px(40));
@@ -1797,11 +2083,11 @@ namespace DefendNet.Tray
         {
             string h = null;
             foreach (KeyValuePair<string, RectangleF> kv in Hits()) if (kv.Value.Contains(e.Location)) h = kv.Key;
-            if (h != hover) { hover = h; Cursor = h == null ? Cursors.Default : Cursors.Hand; Invalidate(); }
+            SetHover(h);
             base.OnMouseMove(e);
         }
 
-        protected override void OnMouseLeave(EventArgs e) { hover = null; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseLeave(EventArgs e) { SetHover(null); base.OnMouseLeave(e); }
 
         protected override void OnMouseClick(MouseEventArgs e)
         {
@@ -1821,8 +2107,8 @@ namespace DefendNet.Tray
             Glyph.Draw(g, "shield-check", new RectangleF(Px(22), Px(24), Px(24), Px(24)), p.NavAccent);
             if (Labels)
             {
-                Ui.Text(g, "DefendNet", Typeface.Get(12.5f, 600), p.NavAccent, new RectangleF(Px(56), Px(18), Width - Px(60), Px(22)));
-                Ui.Text(g, "Laptop agent", Typeface.Get(8.5f, 400), p.NavMuted, new RectangleF(Px(56), Px(39), Width - Px(60), Px(16)));
+                Ui.Text(g, "DefendNet", Typeface.Get(12.5f, 600), Faded(p.NavAccent), new RectangleF(Px(56), Px(18), Width - Px(60), Px(22)));
+                Ui.Text(g, "Laptop agent", Typeface.Get(8.5f, 400), Faded(p.NavMuted), new RectangleF(Px(56), Px(39), Width - Px(60), Px(16)));
             }
             using (Pen line = new Pen(p.NavActive)) g.DrawLine(line, Px(14), Px(70), Width - Px(14), Px(70));
 
@@ -1833,18 +2119,19 @@ namespace DefendNet.Tray
                 RectangleF r = hits[it.Key];
                 if (it.Group != group)
                 {
-                    if (Labels) Ui.Text(g, it.Group.ToUpperInvariant(), Typeface.Get(7.75f, 600), p.NavMuted, new RectangleF(Px(18), r.Y - Px(26), Width - Px(30), Px(20)));
+                    if (Labels) Ui.Text(g, it.Group.ToUpperInvariant(), Typeface.Get(7.75f, 600), Faded(p.NavMuted), new RectangleF(Px(18), r.Y - Px(26), Width - Px(30), Px(20)));
                     group = it.Group;
                 }
                 bool active = it.Key == Active;
-                if (active || hover == it.Key)
+                float h = HotOf(it.Key);
+                if (active || h > 0.01f)
                     using (GraphicsPath path = Ui.Round(r, Px(8)))
-                    using (SolidBrush b = new SolidBrush(active ? p.NavActive : Color.FromArgb(p.Dark ? 18 : 22, 255, 255, 255))) g.FillPath(b, path);
+                    using (SolidBrush b = new SolidBrush(active ? p.NavActive : Color.FromArgb((int)((p.Dark ? 18 : 22) * h), 255, 255, 255))) g.FillPath(b, path);
                 if (active)
                     using (SolidBrush b = new SolidBrush(p.NavAccent)) g.FillRectangle(b, r.X, r.Y + Px(10), Px(3), r.Height - Px(20));
                 Color c = active ? p.NavAccent : p.NavFg;
                 Glyph.Draw(g, it.Glyph, new RectangleF(r.X + Px(14), r.Y + Px(11), Px(18), Px(18)), c);
-                if (Labels) Ui.Text(g, it.Label, Typeface.Get(10f, active ? 500 : 400), c, new RectangleF(r.X + Px(44), r.Y, r.Width - Px(48), r.Height));
+                if (Labels) Ui.Text(g, it.Label, Typeface.Get(10f, active ? 500 : 400), Faded(c), new RectangleF(r.X + Px(44), r.Y, r.Width - Px(48), r.Height));
             }
 
             // status chip above the toggle
@@ -1853,9 +2140,9 @@ namespace DefendNet.Tray
             {
                 RectangleF chip = new RectangleF(Px(14), sy, Width - Px(28), Px(44));
                 using (GraphicsPath path = Ui.Round(chip, Px(8)))
-                using (Pen pen = new Pen(p.NavActive)) g.DrawPath(pen, path);
+                using (Pen pen = new Pen(Faded(p.NavActive))) g.DrawPath(pen, path);
                 Ui.Dot(g, Theme.Of(Health), chip.X + Px(18), chip.Y + chip.Height / 2, Px(9));
-                Ui.Text(g, HealthText, Typeface.Get(9f, 500), p.NavAccent, new RectangleF(chip.X + Px(32), chip.Y, chip.Width - Px(38), chip.Height));
+                Ui.Text(g, HealthText, Typeface.Get(9f, 500), Faded(p.NavAccent), new RectangleF(chip.X + Px(32), chip.Y, chip.Width - Px(38), chip.Height));
             }
             else
             {
@@ -1863,25 +2150,111 @@ namespace DefendNet.Tray
             }
 
             RectangleF t = hits["toggle"];
-            if (hover == "toggle")
+            float th = HotOf("toggle");
+            if (th > 0.01f)
                 using (GraphicsPath path = Ui.Round(t, Px(8)))
-                using (SolidBrush b = new SolidBrush(Color.FromArgb(22, 255, 255, 255))) g.FillPath(b, path);
+                using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(22 * th), 255, 255, 255))) g.FillPath(b, path);
             Glyph.Draw(g, "panel", new RectangleF(t.X + Px(14), t.Y + Px(11), Px(18), Px(18)), p.NavFg);
-            if (Labels) Ui.Text(g, "Collapse", Typeface.Get(9.5f, 400), p.NavFg, new RectangleF(t.X + Px(44), t.Y, t.Width - Px(48), t.Height));
+            if (Labels) Ui.Text(g, "Collapse", Typeface.Get(9.5f, 400), Faded(p.NavFg), new RectangleF(t.X + Px(44), t.Y, t.Width - Px(48), t.Height));
         }
     }
 
     // ---------------------------------------------------------------- window
 
+    /// <summary>A background-coloured veil over the page area that turns see-through
+    /// while a new page slides up into place: the page fades in, as on the website.
+    /// It is a layered child window, so Windows blends it over the live page; nothing
+    /// is redrawn or photographed per frame.</summary>
+    public class Curtain : Control
+    {
+        [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr hwnd, int key, byte alpha, int flags);
+
+        public Curtain()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.Opaque, true);
+            Visible = false;
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.ExStyle |= 0x00080000; // WS_EX_LAYERED (child windows: Windows 8 and later)
+                cp.ExStyle |= 0x00000020; // WS_EX_TRANSPARENT: clicks go to the page
+                return cp;
+            }
+        }
+
+        void Alpha(float a)
+        {
+            if (IsHandleCreated) SetLayeredWindowAttributes(Handle, 0, (byte)Math.Round(Math.Max(0f, Math.Min(1f, a)) * 255), 2 /* LWA_ALPHA */);
+        }
+
+        /// <summary>Fade the page area in from the background while step moves the page.</summary>
+        bool unsupported;
+
+        public void Play(Control over, Action prepaint, Action<float> step, Action done)
+        {
+            if (!unsupported)
+            {
+                try
+                {
+                    Bounds = new Rectangle(Point.Empty, over.ClientSize);
+                    CreateControl();
+                    Alpha(1f);
+                    Visible = true;
+                    BringToFront();
+                }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                    // Layered child windows need a Windows 8+ manifest; without one, switch instantly.
+                    unsupported = true;
+                }
+            }
+            if (unsupported)
+            {
+                step(1f);
+                done();
+                return;
+            }
+            // Veil is up and opaque: draw the new page beneath it now, then start the clock.
+            Update();
+            step(0f);
+            prepaint();
+            Motion.Run(this, 240, v =>
+            {
+                Alpha(1f - v);
+                step(v);
+            }, delegate
+            {
+                Visible = false;
+                done();
+            });
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            using (SolidBrush b = new SolidBrush(Theme.P.Bg)) e.Graphics.FillRectangle(b, ClientRectangle);
+        }
+    }
+
     public class MainWindow : Form
     {
         readonly NavBar nav = new NavBar();
         readonly Panel host = new Panel();
+        readonly Curtain curtain = new Curtain();
         readonly Dictionary<string, Page> pages = new Dictionary<string, Page>();
         readonly StatusPage status = new StatusPage();
         readonly ReportsPage reports = new ReportsPage();
+        readonly Dictionary<Health, Icon> icons = new Dictionary<Health, Icon>();
         public event EventHandler CheckRequested;
         Reading last;
+        string current;
+        // Sidebar animation: the bar's width and the page area's left edge move together;
+        // the page area takes its final width once, at the start, so the page is laid out
+        // only once per toggle instead of on every frame.
+        int navWidth;
 
         public MainWindow()
         {
@@ -1900,7 +2273,6 @@ namespace DefendNet.Tray
             pages["report"] = new ReportPage();
             pages["reports"] = reports;
             pages["about"] = new AboutPage();
-            host.Dock = DockStyle.Fill;
             foreach (Page p in pages.Values)
             {
                 p.Host = this;
@@ -1908,7 +2280,7 @@ namespace DefendNet.Tray
                 p.Visible = false;
                 host.Controls.Add(p);
             }
-            nav.Dock = DockStyle.Left;
+            host.Controls.Add(curtain);
             Controls.Add(host);
             Controls.Add(nav);
             nav.Navigate += Navigate;
@@ -1918,6 +2290,9 @@ namespace DefendNet.Tray
                     if (k != null && k.GetValue("NavCollapsed") is int && (int)k.GetValue("NavCollapsed") == 1) nav.Collapsed = true;
             }
             catch (Exception) { }
+            navWidth = nav.TargetWidth;
+            Arrange();
+            nav.Toggled += delegate { AnimateNav(); };
             nav.Toggled += delegate
             {
                 try
@@ -1947,14 +2322,70 @@ namespace DefendNet.Tray
             if (last != null) Render(last);
         }
 
-        public void Navigate(string key)
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            Arrange();
+        }
+
+        /// <summary>Sidebar on the left; the page area fills the rest at its final width.</summary>
+        void Arrange()
+        {
+            Size c = ClientSize;
+            if (c.Width <= 0 || c.Height <= 0) return;
+            nav.SetBounds(0, 0, navWidth, c.Height);
+            host.SetBounds(navWidth, 0, Math.Max(0, c.Width - nav.TargetWidth), c.Height);
+        }
+
+        void AnimateNav()
+        {
+            int from = navWidth, to = nav.TargetWidth;
+            // Page area takes its final width now (one layout), then slides with the bar.
+            host.SetBounds(host.Left, 0, Math.Max(0, ClientSize.Width - to), ClientSize.Height);
+            // Paint it at the new width before the slide starts, so that cost lands before
+            // the first frame instead of as a hitch in the middle.
+            if (Visible) PaintNow(host);
+            Motion.Run(nav, Visible ? 260 : 0, v =>
+            {
+                navWidth = (int)Math.Round(from + (to - from) * v);
+                nav.Width = navWidth;
+                host.Left = navWidth;
+                nav.Update();
+                host.Update();
+            });
+        }
+
+        static void PaintNow(Control c)
+        {
+            if (!c.Visible) return;
+            c.Update();
+            foreach (Control child in c.Controls) PaintNow(child);
+        }
+
+        public void Navigate(string key) { GoTo(key, null); }
+
+        void GoTo(string key, Action prepare)
         {
             if (!pages.ContainsKey(key)) return;
+            Page next = pages[key];
+            bool animate = Visible && current != null && current != key && host.Width > 0 && host.Height > 0 && Motion.Enabled;
+            current = key;
             nav.Active = key;
             nav.Invalidate();
-            foreach (KeyValuePair<string, Page> kv in pages) kv.Value.Visible = kv.Key == key;
-            pages[key].Relayout();
             if (key == "reports") reports.Reload();
+            if (prepare != null) prepare();
+            // A switch started during another one's fade replaces it: put every page back in place.
+            foreach (Page p in pages.Values) if (p.Dock != DockStyle.Fill) p.Dock = DockStyle.Fill;
+            next.ScrollToTop();
+            foreach (KeyValuePair<string, Page> kv in pages) if (kv.Value != next) kv.Value.Visible = false;
+            next.Visible = true;
+            next.Relayout();
+            if (!animate) return;
+            // The new page starts a little low under an opaque veil; the veil clears as it rises.
+            int rise = Theme.Px(12);
+            next.Dock = DockStyle.None;
+            next.SetBounds(0, rise, host.ClientSize.Width, host.ClientSize.Height);
+            curtain.Play(host, () => PaintNow(next), v => next.Top = (int)Math.Round(rise * (1 - v)), delegate { next.Dock = DockStyle.Fill; });
         }
 
         public void CheckNow()
@@ -1966,19 +2397,25 @@ namespace DefendNet.Tray
 
         public void ReportSent()
         {
-            Navigate("reports");
-            reports.Highlight();
+            GoTo("reports", reports.Highlight);
         }
 
         public void Render(Reading r)
         {
             last = r;
-            Icon = Icons.Shield(r.Health, 32);
-            nav.Health = r.Health;
-            nav.HealthText = r.Health == Health.Protected ? "Protected" : r.Health == Health.Quarantined ? "Quarantined"
+            string text = r.Health == Health.Protected ? "Protected" : r.Health == Health.Quarantined ? "Quarantined"
                 : r.Health == Health.Offline ? "Offline" : r.Health == Health.Degraded ? "Needs attention"
                 : r.Health == Health.AgentStopped ? "Not running" : "Connecting";
-            nav.Invalidate();
+            if (nav.Health != r.Health || nav.HealthText != text || Icon == null)
+            {
+                Icon icon;
+                if (!icons.TryGetValue(r.Health, out icon)) icons[r.Health] = icon = Icons.Shield(r.Health, 32);
+                Icon = icon;
+                nav.Health = r.Health;
+                nav.HealthText = text;
+                nav.Invalidate();
+            }
+            // Pages only store the data while hidden; they lay out when shown.
             foreach (Page p in pages.Values) p.Render(r);
         }
 
