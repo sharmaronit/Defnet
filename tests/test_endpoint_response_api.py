@@ -121,6 +121,41 @@ class EndpointResponseApiTests(unittest.TestCase):
         self.assertEqual(endpoint["threat_count"], 1)
         self.assertEqual(endpoint["latest_command"]["status"], "succeeded")
 
+    def test_remove_endpoint_needs_key_refuses_quarantined_and_clears_its_data(self):
+        agent_headers = {"Authorization": "Bearer agent-test-key"}
+        response_headers = {"Authorization": "Bearer response-test-key"}
+        for endpoint_id in ("old-test-pc", "keep-pc"):
+            self.client.post("/api/endpoints/heartbeat", headers=agent_headers, json={
+                "endpoint_id": endpoint_id, "hostname": endpoint_id.upper(),
+                "topology": "enterprise_20n", "agent_version": "windows-agent-1.0.0",
+            })
+            self.client.post("/api/telemetry/ingest", headers=agent_headers, json={
+                "source": "windows-agent", "topology": "enterprise_20n",
+                "events": [{"event_id": endpoint_id + "-report-1", "timestamp": "2026-12-03T10:00:00Z",
+                            "source_node": endpoint_id, "target_node": endpoint_id,
+                            "event_type": "user_report", "confidence": 1.0}],
+            })
+
+        self.assertEqual(self.client.delete("/api/endpoints/old-test-pc").status_code, 401)
+        self.assertEqual(self.client.delete("/api/endpoints/missing-pc", headers=response_headers).status_code, 404)
+
+        import sqlite3
+        with sqlite3.connect(database.DB_PATH) as conn:
+            conn.execute("UPDATE endpoint_agents SET quarantined = 1 WHERE endpoint_id = 'old-test-pc'")
+        self.assertEqual(self.client.delete("/api/endpoints/old-test-pc", headers=response_headers).status_code, 409)
+        with sqlite3.connect(database.DB_PATH) as conn:
+            conn.execute("UPDATE endpoint_agents SET quarantined = 0 WHERE endpoint_id = 'old-test-pc'")
+
+        removed = self.client.delete("/api/endpoints/old-test-pc", headers=response_headers)
+        self.assertEqual(removed.status_code, 200)
+        self.assertEqual(removed.json()["removed"]["endpoint_agents"], 1)
+        self.assertEqual(removed.json()["removed"]["telemetry_events"], 1)
+        remaining = [e["endpoint_id"] for e in self.client.get("/api/endpoints").json()["endpoints"]]
+        self.assertEqual(remaining, ["keep-pc"])
+        with sqlite3.connect(database.DB_PATH) as conn:
+            sources = [r[0] for r in conn.execute("SELECT source_node FROM telemetry_events")]
+        self.assertEqual(sources, ["keep-pc"])
+
     def test_heartbeat_only_endpoint_rejects_response_commands(self):
         heartbeat = self.client.post(
             "/api/endpoints/heartbeat",

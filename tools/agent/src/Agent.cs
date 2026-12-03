@@ -196,6 +196,16 @@ namespace DefendNet.Agent
         public static void Info(string message) { Write("INFO", message); }
         public static void Warn(string message) { Write("WARN", message); }
 
+        /// <summary>Record a crash before Windows ends the process, so "terminated
+        /// unexpectedly" in the event log always has an explanation in agent.log.</summary>
+        public static void CatchCrashes()
+        {
+            AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e)
+            {
+                Write("CRASH", "Unhandled error, the service will restart: " + e.ExceptionObject);
+            };
+        }
+
         static void Write(string level, string message)
         {
             string line = string.Format("{0:yyyy-MM-dd HH:mm:ss} [{1}] {2}", DateTime.Now, level, message);
@@ -839,10 +849,12 @@ namespace DefendNet.Agent
                 }
                 using (pipe)
                 {
-                    IAsyncResult ar = pipe.BeginWaitForConnection(null, null);
-                    if (WaitHandle.WaitAny(new WaitHandle[] { stop, ar.AsyncWaitHandle }) == 0) return;
+                    // Everything here is inside the try: an error on this background thread
+                    // must never take the whole service down.
                     try
                     {
+                        IAsyncResult ar = pipe.BeginWaitForConnection(null, null);
+                        if (WaitHandle.WaitAny(new WaitHandle[] { stop, ar.AsyncWaitHandle }) == 0) return;
                         pipe.EndWaitForConnection(ar);
                         string user = "";
                         try { user = pipe.GetImpersonationUserName(); } catch (Exception) { }
@@ -1342,6 +1354,9 @@ namespace DefendNet.Agent
 
         protected override void OnStop()
         {
+            // The worker may be mid-request (up to its HTTP timeout); tell Windows to wait.
+            try { RequestAdditionalTime(35000); } catch (Exception) { }
+            Log.Info("Stop requested by Windows");
             if (worker != null) worker.Stop();
         }
 
@@ -1369,6 +1384,7 @@ namespace DefendNet.Agent
             if (printQuarantine) return PrintQuarantine(configPath, rest);
 
             Log.Init(Path.GetDirectoryName(configPath));
+            Log.CatchCrashes();
             if (!console && !Environment.UserInteractive)
             {
                 ServiceBase.Run(new AgentService(configPath));

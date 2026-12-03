@@ -24,6 +24,7 @@ from .database import (
     clear_notifications,
     complete_response_command,
     create_incident,
+    delete_endpoint,
     create_notification,
     create_response_command,
     create_training_job,
@@ -1638,6 +1639,21 @@ def request_endpoint_command(
     if not command:
         raise HTTPException(status_code=409, detail="Endpoint already has an active response command")
     return {"command": command}
+
+
+@app.delete("/api/endpoints/{endpoint_id}")
+def remove_endpoint(endpoint_id: str, request: Request) -> dict:
+    """Forget a laptop (a test machine, or one that was retired). Needs the response key,
+    like quarantine. Refused while it is quarantined: its firewall rules would be left
+    in place with no way to send it a restore."""
+    _verify_response_auth(request)
+    endpoint = get_endpoint(endpoint_id)
+    if not endpoint:
+        raise HTTPException(status_code=404, detail="Endpoint not found")
+    if endpoint.get("quarantined"):
+        raise HTTPException(status_code=409, detail="Restore this endpoint before removing it.")
+    removed = delete_endpoint(endpoint_id)
+    return {"endpoint_id": endpoint_id, "removed": removed}
 
 
 @app.get("/api/endpoints/{endpoint_id}/commands/pending")

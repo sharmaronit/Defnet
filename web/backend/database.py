@@ -454,6 +454,30 @@ def get_endpoint(endpoint_id: str) -> Optional[Dict[str, Any]]:
     return _endpoint_row(row) if row else None
 
 
+def delete_endpoint(endpoint_id: str) -> Dict[str, int]:
+    """Remove a laptop and everything recorded for it (events, reports, commands,
+    incidents, notifications, findings). Returns how many rows went from each table."""
+    init_db()
+    removed: Dict[str, int] = {}
+    with sqlite3.connect(DB_PATH, timeout=10) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        for table, where in (
+            ("telemetry_events", "source_node = ?"),
+            ("response_commands", "endpoint_id = ?"),
+            ("endpoint_incidents", "endpoint_id = ?"),
+            ("notifications", "endpoint_id = ?"),
+            ("vulnerability_findings", "endpoint_id = ?"),
+            ("endpoint_server_links", "endpoint_id = ?"),
+            ("endpoint_agents", "endpoint_id = ?"),
+        ):
+            removed[table] = conn.execute(f"DELETE FROM {table} WHERE {where}", (endpoint_id,)).rowcount
+        removed["observed_relationships"] = conn.execute(
+            "DELETE FROM observed_relationships WHERE source_asset = ? OR target_asset = ?",
+            (endpoint_id, endpoint_id),
+        ).rowcount
+    return removed
+
+
 def list_endpoints(topology: Optional[str] = None) -> List[Dict[str, Any]]:
     init_db()
     with sqlite3.connect(DB_PATH, timeout=10) as conn:

@@ -95,7 +95,7 @@ What the agent does every 5 seconds:
 powershell -ExecutionPolicy Bypass -File tools\agent\build_agent.ps1
 ```
 
-This writes `tools\agent\dist\DefendNetSetup.exe` (about 90 KB), prefilled with the saved Tailscale address and the telemetry key. Add `-NoKey` to have setup ask for the key instead. The file contains the key: share it only with company laptops (git ignores it). Rebuild it after every key rotation.
+This writes `tools\agent\dist\DefendNetSetup.exe` (about 780 KB), prefilled with the saved Tailscale address and the telemetry key. Add `-NoKey` to have setup ask for the key instead. The file contains the key: share it only with company laptops (git ignores it). Rebuild it after every key rotation.
 
 **Install on a laptop:** run `DefendNetSetup.exe` and click **Install**. Windows asks for administrator rights. Setup checks that the server answers and accepts the key before changing anything, can install Microsoft Sysmon (downloaded from Microsoft) for live detection, and turns off the old Python forwarder task if it finds one. The laptop appears on the dashboard within a few seconds.
 
@@ -103,8 +103,9 @@ This writes `tools\agent\dist\DefendNetSetup.exe` (about 90 KB), prefilled with 
 |---|---|
 | Unattended install (Intune, GPO) | `DefendNetSetup.exe /quiet /sysmon` (add `/server=URL /key=KEY` to override; log in `%TEMP%\DefendNetSetup.log`) |
 | Test the server and key only | `DefendNetSetup.exe /check` (exit code 0 = OK, 3 = rejected) |
-| Update | run a newer `DefendNetSetup.exe`; settings and laptop name are kept |
+| Update | run a newer `DefendNetSetup.exe`; settings and laptop name are kept, and the app reopens if it was open. Only one setup can run at a time: a second one exits with code 4. Copying can pause for up to a minute while Windows security checks the new programs. |
 | Uninstall | **Settings → Apps → DefendNet Agent**, or `DefendNetSetup.exe /uninstall [/quiet]`. It removes any quarantine rules, the service, and the saved key. Sysmon stays. |
+| Remove a laptop from the dashboard | `DELETE /api/endpoints/<laptop-id>` with the response key (`Authorization: Bearer …`). Deletes its events, reports, commands and alerts. Refused while it is quarantined: restore it first. A laptop that still runs the agent reappears at its next check-in, so uninstall first. |
 
 **What the laptop user sees: the DefendNet tray app.** Setup also installs `DefendNetTray.exe`, which starts at every sign-in and puts a shield icon next to the clock. The coloured dot on the icon shows the status: teal protected, amber not connected, red quarantined or service stopped. Clicking the icon opens the DefendNet app. It is styled like the website (same IBM Plex Sans font, colours and black sidebar), follows the Windows light or dark setting, and has these pages:
 
@@ -116,7 +117,7 @@ This writes `tools\agent\dist\DefendNetSetup.exe` (about 90 KB), prefilled with 
 
 The app also shows a Windows notification when the laptop is quarantined or released, or has been offline for more than 90 seconds. It opens by itself the first time each user signs in after install. Closing the window or hiding the icon does not stop protection: the service keeps running. The app talks to the service over a local pipe and never sees the telemetry key.
 
-Files on the laptop: program in `C:\Program Files\DefendNet\Agent`; settings, state and logs in `C:\ProgramData\DefendNet\Agent` (readable by administrators only, because they contain the key). Troubleshoot with `logs\agent.log` there.
+Files on the laptop: program in `C:\Program Files\DefendNet\Agent`; settings, state and logs in `C:\ProgramData\DefendNet\Agent` (readable by administrators only, because they contain the key). Troubleshoot with `logs\agent.log` there (a crash is recorded as a `[CRASH]` line with its cause) and `logs\setup.log` (every install, update and uninstall, step by step).
 
 **What quarantine blocks.** The quarantine rules block inbound TCP to the protected ports, and outbound TCP to those ports **towards private and tailnet networks only** (10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, fc00::/7, fe80::/10). The DefendNet server's own addresses are cut out of those ranges. That contains lateral movement inside the company while the laptop can still receive the **restore** command, and Tailscale's relays (public, TCP 443) keep working. It does **not** cut the laptop off from the internet. The Python forwarder uses the same rules.
 

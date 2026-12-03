@@ -10,7 +10,9 @@
 //   DefendNetSetup.exe /uninstall [/quiet]     remove the agent
 //   DefendNetSetup.exe /check [/server=URL] [/key=KEY]
 //                                              test the server and key only
-// Exit codes: 0 ok, 1 failed, 2 bad arguments, 3 server or key rejected.
+// Exit codes: 0 ok, 1 failed, 2 bad arguments, 3 server or key rejected,
+//             4 another setup is already running.
+// Every run is logged to C:\ProgramData\DefendNet\Agent\logs\setup.log.
 //
 // C# 5 only (built with the .NET Framework compiler).
 
@@ -159,13 +161,15 @@ namespace DefendNet.Setup
                 if (!CheckConnection(o.ServerUrl, o.ApiKey, log)) return false;
 
                 StopService(log);
-                StopTray();
+                // An update closes the app to replace it; bring it back afterwards even in
+                // quiet mode, or the user loses the icon until they next sign in.
+                if (StopTray()) o.LaunchTray = true;
 
-                log("Copying files to " + InstallDir);
+                log("Copying files to " + InstallDir + " (Windows security checks new programs; this can take a minute)");
                 Directory.CreateDirectory(InstallDir);
-                WriteResource("DefendNetAgent.exe", Path.Combine(InstallDir, "DefendNetAgent.exe"));
-                WriteResource("sysmonconfig.xml", Path.Combine(InstallDir, "sysmonconfig.xml"));
-                WriteResource("DefendNetTray.exe", TrayPath);
+                WriteResource("DefendNetAgent.exe", Path.Combine(InstallDir, "DefendNetAgent.exe"), log);
+                WriteResource("sysmonconfig.xml", Path.Combine(InstallDir, "sysmonconfig.xml"), log);
+                WriteResource("DefendNetTray.exe", TrayPath, log);
                 // The copy kept for uninstall must not carry the telemetry key:
                 // Program Files is readable by every user. The build embeds a
                 // keyless build of this setup for that; a keyless setup copies itself.
@@ -173,7 +177,7 @@ namespace DefendNet.Setup
                 string installedSetup = Path.Combine(InstallDir, "DefendNetSetup.exe");
                 if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(installedSetup), StringComparison.OrdinalIgnoreCase))
                 {
-                    if (HasResource("DefendNetSetup.keyless.exe")) WriteResource("DefendNetSetup.keyless.exe", installedSetup);
+                    if (HasResource("DefendNetSetup.keyless.exe")) WriteResource("DefendNetSetup.keyless.exe", installedSetup, log);
                     else if (!HasResource("defaults.json")) File.Copy(self, installedSetup, true);
                     else throw new InvalidOperationException("This setup has no keyless uninstaller; rebuild it with build_agent.ps1.");
                 }
@@ -219,12 +223,15 @@ namespace DefendNet.Setup
             log("The DefendNet icon is in the taskbar notification area (next to the clock).");
         }
 
-        static void StopTray()
+        /// <summary>Closes every running copy of the app; true if one was running.</summary>
+        static bool StopTray()
         {
+            bool wasRunning = false;
             foreach (Process p in Process.GetProcessesByName("DefendNetTray"))
             {
                 using (p)
                 {
+                    wasRunning = true;
                     try
                     {
                         p.Kill();
@@ -233,6 +240,7 @@ namespace DefendNet.Setup
                     catch (Exception) { }
                 }
             }
+            return wasRunning;
         }
 
         static bool HasResource(string name)
@@ -240,13 +248,34 @@ namespace DefendNet.Setup
             return Assembly.GetExecutingAssembly().GetManifestResourceNames().Contains(name);
         }
 
-        static void WriteResource(string name, string path)
+        static void WriteResource(string name, string path, Action<string> log)
         {
+            Stopwatch timer = Stopwatch.StartNew();
             using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
             {
                 if (s == null) throw new InvalidOperationException("Setup is missing its embedded " + name + "; rebuild it with build_agent.ps1.");
                 using (FileStream f = File.Create(path)) s.CopyTo(f);
             }
+            // Only worth a line when Windows held the file up (antivirus scan of a new program).
+            if (timer.Elapsed.TotalSeconds >= 5)
+                log(string.Format("  {0} took {1:0} s (checked by Windows security)", Path.GetFileName(path), timer.Elapsed.TotalSeconds));
+        }
+
+        /// <summary>Every run, window or quiet, appends to logs\setup.log so a stuck or failed
+        /// install can be diagnosed afterwards. Each line is flushed immediately.</summary>
+        public static Action<string> WithFileLog(Action<string> inner)
+        {
+            string file = Path.Combine(DataDir, "logs", "setup.log");
+            return delegate(string line)
+            {
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(file));
+                    File.AppendAllText(file, string.Format("{0:s} {1}{2}", DateTime.Now, line, Environment.NewLine), new UTF8Encoding(false));
+                }
+                catch (Exception) { }
+                if (inner != null) inner(line);
+            };
         }
 
         /// <summary>The config holds the telemetry key: only SYSTEM and Administrators may read it.</summary>
@@ -555,7 +584,9 @@ namespace DefendNet.Setup
             output.Clear();
             Thread worker = new Thread(delegate()
             {
-                bool ok = isInstall ? Installer.Install(o, Log) : Installer.Uninstall(Log);
+                Action<string> log = Installer.WithFileLog(Log);
+                log(isInstall ? "Install (setup window)" : "Uninstall (setup window)");
+                bool ok = isInstall ? Installer.Install(o, log) : Installer.Uninstall(log);
                 BeginInvoke(new Action(delegate
                 {
                     close.Enabled = true;
@@ -656,16 +687,38 @@ namespace DefendNet.Setup
                 }
             }
 
+            // Two setups at once fight over the service and files (one stopping it while the
+            // other copies), which can leave a half-updated install. Allow only one.
+            using (Mutex single = new Mutex(false, @"Global\DefendNetAgentSetup"))
+            {
+                bool owned;
+                try { owned = single.WaitOne(0); }
+                catch (AbandonedMutexException) { owned = true; }
+                if (!owned)
+                {
+                    if (!quiet) MessageBox.Show("DefendNet Agent Setup is already open. Finish or close that window first.",
+                        "DefendNet Agent Setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return 4;
+                }
+                try { return RunOwned(o, quiet, doUninstall); }
+                finally { single.ReleaseMutex(); }
+            }
+        }
+
+        static int RunOwned(SetupOptions o, bool quiet, bool doUninstall)
+        {
             if (quiet)
             {
-                string logPath = Path.Combine(Path.GetTempPath(), "DefendNetSetup.log");
-                using (StreamWriter logFile = new StreamWriter(logPath, true, Encoding.UTF8))
+                // Same lines in %TEMP%\DefendNetSetup.log (for whoever ran it) and the agent's logs\setup.log.
+                string tempLog = Path.Combine(Path.GetTempPath(), "DefendNetSetup.log");
+                Action<string> log = Installer.WithFileLog(delegate(string line)
                 {
-                    Action<string> log = line => logFile.WriteLine(string.Format("{0:s} {1}", DateTime.Now, line));
-                    log(doUninstall ? "Uninstall" : "Install, quiet");
-                    if (doUninstall) return Installer.Uninstall(log) ? 0 : 1;
-                    return Installer.Install(o, log) ? 0 : 1;
-                }
+                    try { File.AppendAllText(tempLog, string.Format("{0:s} {1}{2}", DateTime.Now, line, Environment.NewLine), new UTF8Encoding(false)); }
+                    catch (Exception) { }
+                });
+                log(doUninstall ? "Uninstall, quiet" : "Install, quiet");
+                if (doUninstall) return Installer.Uninstall(log) ? 0 : 1;
+                return Installer.Install(o, log) ? 0 : 1;
             }
 
             Application.EnableVisualStyles();
@@ -675,7 +728,7 @@ namespace DefendNet.Setup
                 if (MessageBox.Show("Remove the DefendNet Agent from this laptop? Any quarantine rules are removed too.",
                         "DefendNet Agent Setup", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return 0;
                 StringBuilder lines = new StringBuilder();
-                bool ok = Installer.Uninstall(line => lines.AppendLine(line));
+                bool ok = Installer.Uninstall(Installer.WithFileLog(line => lines.AppendLine(line)));
                 MessageBox.Show(lines.ToString(), "DefendNet Agent Setup", MessageBoxButtons.OK, ok ? MessageBoxIcon.Information : MessageBoxIcon.Error);
                 return ok ? 0 : 1;
             }
