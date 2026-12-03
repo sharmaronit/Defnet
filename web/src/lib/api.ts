@@ -172,6 +172,22 @@ export type EndpointAgent = {
   open_incident_count?: number;
   latest_incident?: EndpointIncident | null;
   server_link_disconnected?: boolean;
+  /** own: enrolled with its own key; revoked: IT revoked that key; shared: older shared key. */
+  key_state?: "own" | "revoked" | "shared";
+  key_created_at?: string | null;
+  key_revoked_at?: string | null;
+};
+
+export type EnrollmentCode = {
+  code_id: string;
+  label: string;
+  created_by: string;
+  created_at: string;
+  expires_at: string;
+  used_at?: string | null;
+  used_by_endpoint?: string | null;
+  cancelled_at?: string | null;
+  state: "active" | "used" | "cancelled" | "expired";
 };
 
 export type EndpointIncident = {
@@ -323,6 +339,53 @@ export async function removeEndpoint(
     headers: { "X-API-Key": responseKey },
   });
   if (!res.ok) throw new Error(await errorMessage(res, "Unable to remove the laptop"));
+  return res.json();
+}
+
+/** Create a one-time code a new laptop's setup swaps for its own key. The code is returned only here. */
+export async function createEnrollmentCode(
+  label: string,
+  requestedBy: string,
+  expiresHours: number,
+  responseKey: string,
+): Promise<{ code: string; enrollment: EnrollmentCode }> {
+  const res = await fetch(`${API_BASE}/enrollment-codes`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-API-Key": responseKey },
+    body: JSON.stringify({ label, requested_by: requestedBy, expires_hours: expiresHours }),
+  });
+  if (!res.ok) throw new Error(await errorMessage(res, "Unable to create an enrollment code"));
+  return res.json();
+}
+
+export async function fetchEnrollmentCodes(responseKey: string): Promise<{ codes: EnrollmentCode[] }> {
+  const res = await fetch(`${API_BASE}/enrollment-codes`, { headers: { "X-API-Key": responseKey } });
+  if (!res.ok) throw new Error(await errorMessage(res, "Unable to list enrollment codes"));
+  return res.json();
+}
+
+export async function cancelEnrollmentCode(codeId: string, responseKey: string) {
+  const res = await fetch(`${API_BASE}/enrollment-codes/${encodeURIComponent(codeId)}`, {
+    method: "DELETE",
+    headers: { "X-API-Key": responseKey },
+  });
+  if (!res.ok) throw new Error(await errorMessage(res, "Unable to cancel the code"));
+  return res.json();
+}
+
+/** Stop one laptop's own key working. It needs a new enrollment code to report again. */
+export async function revokeEndpointKey(
+  endpointId: string,
+  reason: string,
+  requestedBy: string,
+  responseKey: string,
+) {
+  const res = await fetch(`${API_BASE}/endpoints/${encodeURIComponent(endpointId)}/revoke-key`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-API-Key": responseKey },
+    body: JSON.stringify({ requested_by: requestedBy, reason }),
+  });
+  if (!res.ok) throw new Error(await errorMessage(res, "Unable to revoke the key"));
   return res.json();
 }
 

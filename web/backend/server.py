@@ -5,6 +5,8 @@ import hashlib
 import json
 import logging
 import os
+import secrets
+import threading
 import subprocess
 import statistics
 import sys
@@ -20,11 +22,21 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from .database import (
+    EndpointAlreadyEnrolled,
     claim_pending_commands,
     clear_notifications,
     complete_response_command,
     create_incident,
     delete_endpoint,
+    cancel_enrollment_code,
+    create_enrollment_code,
+    endpoint_key_states,
+    find_endpoint_key,
+    get_endpoint_key,
+    list_enrollment_codes,
+    redeem_enrollment_code,
+    revoke_endpoint_key,
+    touch_endpoint_key,
     create_notification,
     create_response_command,
     create_training_job,
@@ -325,6 +337,23 @@ class ResponseCommandRequest(BaseModel):
         default_factory=lambda: [22, 80, 443, 445, 3389, 5432],
         max_length=32,
     )
+
+
+class EnrollmentCodeRequest(BaseModel):
+    label: str = Field(default="", max_length=120)
+    requested_by: str = Field(min_length=1, max_length=128)
+    expires_hours: int = Field(default=72, ge=1, le=24 * 30)
+
+
+class EnrollRequest(BaseModel):
+    code: str = Field(min_length=8, max_length=64)
+    endpoint_id: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.-]+$")
+    hostname: Optional[str] = Field(default=None, max_length=255)
+
+
+class RevokeKeyRequest(BaseModel):
+    requested_by: str = Field(min_length=1, max_length=128)
+    reason: str = Field(default="", max_length=500)
 
 
 class ResponseCommandAckRequest(BaseModel):
@@ -1092,14 +1121,69 @@ def _extract_api_key_from_request(request: Request) -> str:
     return (request.headers.get("X-API-Key") or "").strip()
 
 
-def _verify_telemetry_ingest_auth(request: Request) -> None:
-    expected_api_key = _get_telemetry_ingest_api_key()
-    if not expected_api_key:
-        raise HTTPException(status_code=503, detail="Endpoint authentication is not configured")
+ENDPOINT_KEY_PREFIX = "dnk_"
+# Codes are typed by hand: no 0/O, 1/I/L. 12 characters of 31 is about 59 bits.
+ENROLLMENT_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+ENROLL_FAILURE_WINDOW_S = 600
+ENROLL_FAILURE_LIMIT = 20
+_enroll_failures: List[float] = []
+_enroll_lock = threading.Lock()
 
+
+def _hash_secret(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _normalize_enrollment_code(code: str) -> str:
+    return "".join(ch for ch in code.upper() if ch.isalnum())
+
+
+def _require_enrolled_keys() -> bool:
+    """DEFENDNET_REQUIRE_ENROLLED_KEYS=1 turns the shared telemetry key off entirely."""
+    return (os.getenv("DEFENDNET_REQUIRE_ENROLLED_KEYS") or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _verify_telemetry_ingest_auth(request: Request, endpoint_id: Optional[str] = None) -> Optional[str]:
+    """Authenticate a laptop. Returns the endpoint_id its own key is bound to, or
+    None for the older shared telemetry key.
+
+    A per-laptop key (``dnk_...``) may only act for its own endpoint (403 otherwise)
+    and stops working the moment IT revokes it (401). Once a laptop has had its own
+    key, the shared key is no longer accepted for it, so revoking cannot be undone
+    by falling back to the shared key.
+    """
     provided_api_key = _extract_api_key_from_request(request)
-    if not provided_api_key or not hmac.compare_digest(provided_api_key, expected_api_key):
+    if provided_api_key.startswith(ENDPOINT_KEY_PREFIX):
+        record = find_endpoint_key(_hash_secret(provided_api_key))
+        if not record or record.get("revoked_at"):
+            raise HTTPException(status_code=401, detail="This laptop's key is unknown or was revoked")
+        bound = str(record["endpoint_id"])
+        if endpoint_id is not None and endpoint_id != bound:
+            raise HTTPException(status_code=403, detail="This key belongs to another laptop")
+        touch_endpoint_key(bound)
+        return bound
+
+    expected_api_key = _get_telemetry_ingest_api_key()
+    if not expected_api_key and not _require_enrolled_keys():
+        raise HTTPException(status_code=503, detail="Endpoint authentication is not configured")
+    if (not provided_api_key or not expected_api_key or _require_enrolled_keys()
+            or not hmac.compare_digest(provided_api_key.encode(), expected_api_key.encode())):
         raise HTTPException(status_code=401, detail="Unauthorized telemetry ingest request")
+    if endpoint_id is not None and get_endpoint_key(endpoint_id):
+        raise HTTPException(status_code=401, detail="This laptop has its own key; the shared key is not accepted for it")
+    return None
+
+
+def _enroll_rate_limited() -> bool:
+    now = time.monotonic()
+    with _enroll_lock:
+        _enroll_failures[:] = [t for t in _enroll_failures if now - t < ENROLL_FAILURE_WINDOW_S]
+        return len(_enroll_failures) >= ENROLL_FAILURE_LIMIT
+
+
+def _record_enroll_failure() -> None:
+    with _enroll_lock:
+        _enroll_failures.append(time.monotonic())
 
 
 # Server-side roles come from WHICH key the caller presents, never from a
@@ -1312,7 +1396,7 @@ def _demo_simulation(topology_key: str, n_episodes: int) -> dict:
 
 @app.post("/api/endpoints/heartbeat")
 def endpoint_heartbeat(payload: EndpointHeartbeatRequest, request: Request) -> dict:
-    _verify_telemetry_ingest_auth(request)
+    _verify_telemetry_ingest_auth(request, payload.endpoint_id)
     _resolve_topology(payload.topology)
     if len(json.dumps(payload.metadata, allow_nan=False)) > 8192:
         raise HTTPException(status_code=422, detail="Endpoint metadata must be at most 8 KiB")
@@ -1352,7 +1436,13 @@ def endpoints(
             threat_counts[source_node] = threat_counts.get(source_node, 0) + 1
 
     now = datetime.now(timezone.utc)
+    key_states = endpoint_key_states()
     for endpoint in endpoint_rows:
+        key = key_states.get(endpoint["endpoint_id"])
+        # own: enrolled with its own key; revoked: IT revoked it; shared: older shared key.
+        endpoint["key_state"] = "shared" if not key else "revoked" if key.get("revoked_at") else "own"
+        endpoint["key_created_at"] = key.get("created_at") if key else None
+        endpoint["key_revoked_at"] = key.get("revoked_at") if key else None
         seen_at = _parse_iso_timestamp(endpoint.get("last_seen_at"))
         age_seconds = (now - seen_at).total_seconds() if seen_at else None
         endpoint["status"] = "active" if age_seconds is not None and age_seconds <= 30 else "offline"
@@ -1442,8 +1532,19 @@ def _reality_analytics_readiness(topology: str) -> Dict[str, Any]:
 
 @app.post("/api/vulnerabilities/ingest")
 def vulnerability_ingest(payload: VulnerabilityIngestRequest, request: Request) -> dict:
-    _verify_telemetry_ingest_auth(request)
+    # Findings usually come from a central scanner import (IT key or shared key),
+    # which may cover any laptop. A laptop's own key covers only that laptop.
+    bound: Optional[str] = None
+    if _extract_api_key_from_request(request).startswith(ENDPOINT_KEY_PREFIX):
+        bound = _verify_telemetry_ingest_auth(request)
+    else:
+        try:
+            _verify_response_auth(request)
+        except HTTPException:
+            _verify_telemetry_ingest_auth(request)
     _resolve_topology(payload.topology)
+    if bound and any(finding.endpoint_id != bound for finding in payload.findings):
+        raise HTTPException(status_code=403, detail="A laptop key may only report findings for its own laptop")
     registered = {row["endpoint_id"] for row in endpoints(topology=payload.topology, mode="reality")["endpoints"]}
     unknown = sorted({finding.endpoint_id for finding in payload.findings if finding.endpoint_id not in registered})
     if unknown:
@@ -1669,9 +1770,86 @@ def remove_endpoint(
     return {"endpoint_id": endpoint_id, "removed": removed}
 
 
+@app.post("/api/enrollment-codes")
+def new_enrollment_code(payload: EnrollmentCodeRequest, request: Request) -> dict:
+    """IT creates a one-time code for one new laptop. The code is shown only once."""
+    _verify_response_auth(request)
+    raw = "".join(secrets.choice(ENROLLMENT_ALPHABET) for _ in range(12))
+    display = "-".join(raw[i:i + 4] for i in range(0, 12, 4))
+    expires_at = datetime.fromtimestamp(time.time() + payload.expires_hours * 3600, tz=timezone.utc).isoformat()
+    record = create_enrollment_code(
+        "enr-" + uuid.uuid4().hex[:12], _hash_secret(raw), payload.label.strip(), payload.requested_by.strip(), expires_at,
+    )
+    return {"code": display, "enrollment": record}
+
+
+@app.get("/api/enrollment-codes")
+def enrollment_codes(request: Request) -> dict:
+    _verify_response_auth(request)
+    return {"codes": list_enrollment_codes()}
+
+
+@app.delete("/api/enrollment-codes/{code_id}")
+def cancel_code(code_id: str, request: Request) -> dict:
+    _verify_response_auth(request)
+    record = cancel_enrollment_code(code_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="Enrollment code not found")
+    return {"enrollment": record}
+
+
+@app.post("/api/enroll")
+def enroll_endpoint(payload: EnrollRequest) -> dict:
+    """Setup swaps a one-time code for this laptop's own key. No other credential is
+    needed; failed attempts are limited server-wide (behind Tailscale serve every
+    caller looks like 127.0.0.1, so a per-address limit would mean nothing)."""
+    if _enroll_rate_limited():
+        raise HTTPException(status_code=429, detail="Too many wrong enrollment codes. Wait 10 minutes and try again.")
+    code = _normalize_enrollment_code(payload.code)
+    key = ENDPOINT_KEY_PREFIX + secrets.token_urlsafe(32)
+    try:
+        record = redeem_enrollment_code(_hash_secret(code), payload.endpoint_id, _hash_secret(key)) if len(code) == 12 else None
+    except EndpointAlreadyEnrolled:
+        # The code was valid and is not used up; this is not a guessing attempt.
+        raise HTTPException(status_code=409, detail="This laptop is already enrolled with its own key. IT must revoke that key before it can be enrolled again.")
+    if not record:
+        _record_enroll_failure()
+        raise HTTPException(status_code=401, detail="This enrollment code is wrong, already used, cancelled or expired. Ask IT for a new one.")
+    name = (payload.hostname or payload.endpoint_id).strip()
+    create_notification(
+        "endpoint_enrolled", "info", f"Laptop enrolled: {name}",
+        f"{payload.endpoint_id} received its own key with enrollment code"
+        + (f" \"{record['label']}\"" if record.get("label") else f" {record['code_id']}")
+        + (f" (created by {record['created_by']})." if record.get("created_by") else "."),
+        endpoint_id=payload.endpoint_id,
+    )
+    return {"endpoint_id": payload.endpoint_id, "api_key": key}
+
+
+@app.post("/api/endpoints/{endpoint_id}/revoke-key")
+def revoke_key(endpoint_id: str, payload: RevokeKeyRequest, request: Request) -> dict:
+    """Stop one laptop's key working at once. The laptop needs a new code to come back."""
+    _verify_response_auth(request)
+    record = get_endpoint_key(endpoint_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="This laptop does not have its own key (it uses the shared key)")
+    if record.get("revoked_at"):
+        raise HTTPException(status_code=409, detail="This laptop's key is already revoked")
+    revoke_endpoint_key(endpoint_id, payload.requested_by.strip())
+    endpoint = get_endpoint(endpoint_id) or {}
+    create_notification(
+        "endpoint_key_revoked", "warning", f"Key revoked: {endpoint.get('hostname') or endpoint_id}",
+        f"{endpoint_id}'s key was revoked by {payload.requested_by.strip()}"
+        + (f": {payload.reason.strip()}" if payload.reason.strip() else "")
+        + ". It can no longer report or receive commands until it is enrolled again.",
+        endpoint_id=endpoint_id,
+    )
+    return {"endpoint_id": endpoint_id, "key_state": "revoked"}
+
+
 @app.get("/api/endpoints/{endpoint_id}/commands/pending")
 def pending_endpoint_commands(endpoint_id: str, request: Request) -> dict:
-    _verify_telemetry_ingest_auth(request)
+    _verify_telemetry_ingest_auth(request, endpoint_id)
     if not get_endpoint(endpoint_id):
         raise HTTPException(status_code=404, detail="Endpoint not registered")
     return {"commands": claim_pending_commands(endpoint_id)}
@@ -1684,7 +1862,7 @@ def acknowledge_endpoint_command(
     payload: ResponseCommandAckRequest,
     request: Request,
 ) -> dict:
-    _verify_telemetry_ingest_auth(request)
+    _verify_telemetry_ingest_auth(request, endpoint_id)
     command = complete_response_command(
         command_id=command_id,
         endpoint_id=endpoint_id,
@@ -1858,7 +2036,7 @@ def telemetry_status_endpoint(
 
 @app.post("/api/telemetry/ingest")
 def telemetry_ingest(payload: TelemetryIngestRequest, request: Request) -> dict:
-    _verify_telemetry_ingest_auth(request)
+    bound = _verify_telemetry_ingest_auth(request)
     _resolve_topology(payload.topology)
 
     raw_events = [evt.model_dump(exclude_none=True) for evt in payload.events]
@@ -1868,11 +2046,18 @@ def telemetry_ingest(payload: TelemetryIngestRequest, request: Request) -> dict:
     registered = list_endpoints(payload.topology)
     by_hostname = {str(row.get("hostname") or "").lower(): row for row in registered}
     by_id = {str(row.get("endpoint_id") or ""): row for row in registered}
+    enrolled = {} if bound else endpoint_key_states()
     for event in normalized:
         source = str(event.get("source_node") or "")
         endpoint = by_id.get(source) or by_hostname.get(source.lower())
         if endpoint:
             event["source_node"] = endpoint["endpoint_id"]
+        if bound:
+            # A laptop with its own key only ever reports about itself.
+            event["source_node"] = bound
+    if any(str(event.get("source_node") or "") in enrolled for event in normalized):
+        raise HTTPException(status_code=401, detail="Laptops with their own key must report with it")
+    for event in normalized:
         if str(event.get("event_type") or "").lower() in {"network_connect_live", "network_connection", "dns_lookup"}:
             upsert_relationship(str(event.get("source_node") or ""), str(event.get("target_node") or ""), payload.topology, "observed_connection", float(event.get("confidence") or 0.6))
 

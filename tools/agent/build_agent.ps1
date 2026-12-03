@@ -7,11 +7,15 @@
     Windows 10/11 laptop with nothing else installed.
 
     The setup is prefilled with the office server address (saved by
-    tools\tailscale\setup_office_server.ps1, or -ServerUrl) and the telemetry
-    key from .defendnet-secrets.cmd, so a laptop user only clicks Install.
-    With -NoKey the key is left out and setup asks for it.
+    tools\tailscale\setup_office_server.ps1, or -ServerUrl). It holds no key:
+    each laptop is enrolled with a one-time code that IT creates on the website
+    (Endpoints > Add laptop), and gets its own key that IT can revoke alone.
 
-    Output: tools\agent\dist\DefendNetSetup.exe (git-ignored: it contains the key).
+    With -SharedKey the older shared telemetry key from .defendnet-secrets.cmd
+    is built in instead (every laptop then uses the same key; avoid).
+
+    Output: tools\agent\dist\DefendNetSetup.exe (git-ignored; with -SharedKey it
+    contains the key).
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File tools\agent\build_agent.ps1
 .EXAMPLE
@@ -20,7 +24,8 @@
 [CmdletBinding()]
 param(
     [string]$ServerUrl = '',
-    [switch]$NoKey
+    [switch]$SharedKey,
+    [switch]$NoKey   # kept for old scripts: keyless is now the default
 )
 
 $ErrorActionPreference = 'Stop'
@@ -43,7 +48,7 @@ elseif ($ServerUrl -notmatch '^https?://') { throw "-ServerUrl must start with h
 elseif ($ServerUrl -match '^http://') { Write-Warning 'The server address is plain http: the key travels unencrypted. Use the Tailscale https address.' }
 
 $apiKey = ''
-if (-not $NoKey) {
+if ($SharedKey -and -not $NoKey) {
     . (Join-Path $root 'tools\load_secrets.ps1')
     $apiKey = Resolve-DefendNetIngestKey -Secrets (Import-DefendNetSecrets -ProjectRoot $root) -Requested ''
 }
@@ -102,6 +107,7 @@ if ($code -ne 0) { throw 'Setup compile failed' }
 Write-Host ''
 Write-Host "Built $setupExe ($([math]::Round((Get-Item $setupExe).Length / 1KB)) KB)" -ForegroundColor Green
 Write-Host "Server address: $(if ($ServerUrl) { $ServerUrl } else { '(asked during setup)' })"
-Write-Host "Telemetry key:  $(if ($apiKey) { 'embedded (share this file only with company laptops)' } else { '(asked during setup)' })"
-Write-Host 'On each laptop: install Tailscale and sign in, then run DefendNetSetup.exe.'
-Write-Host 'Unattended (Intune, etc.): DefendNetSetup.exe /quiet /sysmon'
+Write-Host "Telemetry key:  $(if ($apiKey) { 'shared key embedded (share this file only with company laptops)' } else { 'none: each laptop enrols with a one-time code' })"
+Write-Host 'On each laptop: install Tailscale and sign in, then run DefendNetSetup.exe and enter the'
+Write-Host 'enrollment code from the website (Endpoints > Add laptop).'
+Write-Host 'Unattended (Intune, etc.): DefendNetSetup.exe /quiet /sysmon /code=XXXX-XXXX-XXXX'

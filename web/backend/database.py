@@ -3,7 +3,7 @@
 import json
 import os
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -260,6 +260,17 @@ def init_db() -> None:
         last_observed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY(source_asset, target_asset, topology, relation_type)
     )""")
+    # Per-laptop keys. IT creates a one-time enrollment code on the website; setup
+    # swaps it for a key bound to one endpoint_id. Only SHA-256 hashes are stored.
+    c.execute("""CREATE TABLE IF NOT EXISTS enrollment_codes (
+        code_id TEXT PRIMARY KEY, code_hash TEXT NOT NULL UNIQUE, label TEXT NOT NULL DEFAULT '',
+        created_by TEXT NOT NULL DEFAULT '', created_at TIMESTAMP NOT NULL, expires_at TIMESTAMP NOT NULL,
+        used_at TIMESTAMP, used_by_endpoint TEXT, cancelled_at TIMESTAMP
+    )""")
+    c.execute("""CREATE TABLE IF NOT EXISTS endpoint_keys (
+        endpoint_id TEXT PRIMARY KEY, key_hash TEXT NOT NULL UNIQUE, created_at TIMESTAMP NOT NULL,
+        enrolled_with TEXT, revoked_at TIMESTAMP, revoked_by TEXT, last_used_at TIMESTAMP
+    )""")
 
     conn.commit()
     conn.close()
@@ -468,6 +479,7 @@ def delete_endpoint(endpoint_id: str) -> Dict[str, int]:
             ("notifications", "endpoint_id = ?"),
             ("vulnerability_findings", "endpoint_id = ?"),
             ("endpoint_server_links", "endpoint_id = ?"),
+            ("endpoint_keys", "endpoint_id = ?"),
             ("endpoint_agents", "endpoint_id = ?"),
         ):
             removed[table] = conn.execute(f"DELETE FROM {table} WHERE {where}", (endpoint_id,)).rowcount
@@ -476,6 +488,152 @@ def delete_endpoint(endpoint_id: str) -> Dict[str, int]:
             (endpoint_id, endpoint_id),
         ).rowcount
     return removed
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def create_enrollment_code(code_id: str, code_hash: str, label: str, created_by: str, expires_at: str) -> Dict[str, Any]:
+    init_db()
+    with sqlite3.connect(DB_PATH, timeout=10) as conn:
+        conn.execute(
+            "INSERT INTO enrollment_codes (code_id, code_hash, label, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (code_id, code_hash, label, created_by, _utc_now(), expires_at),
+        )
+    return get_enrollment_code(code_id) or {}
+
+
+def get_enrollment_code(code_id: str) -> Optional[Dict[str, Any]]:
+    init_db()
+    with sqlite3.connect(DB_PATH, timeout=10) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute("SELECT * FROM enrollment_codes WHERE code_id = ?", (code_id,)).fetchone()
+    return _enrollment_row(row) if row else None
+
+
+def list_enrollment_codes(limit: int = 100) -> List[Dict[str, Any]]:
+    init_db()
+    with sqlite3.connect(DB_PATH, timeout=10) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute("SELECT * FROM enrollment_codes ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+    return [_enrollment_row(row) for row in rows]
+
+
+def cancel_enrollment_code(code_id: str) -> Optional[Dict[str, Any]]:
+    """Cancel a code that has not been used yet. Returns None if it is missing."""
+    init_db()
+    with sqlite3.connect(DB_PATH, timeout=10) as conn:
+        conn.execute(
+            "UPDATE enrollment_codes SET cancelled_at = ? WHERE code_id = ? AND used_at IS NULL AND cancelled_at IS NULL",
+            (_utc_now(), code_id),
+        )
+    return get_enrollment_code(code_id)
+
+
+def _enrollment_row(row: sqlite3.Row) -> Dict[str, Any]:
+    now = _utc_now()
+    if row["used_at"]:
+        state = "used"
+    elif row["cancelled_at"]:
+        state = "cancelled"
+    elif row["expires_at"] <= now:
+        state = "expired"
+    else:
+        state = "active"
+    return {
+        "code_id": row["code_id"],
+        "label": row["label"],
+        "created_by": row["created_by"],
+        "created_at": row["created_at"],
+        "expires_at": row["expires_at"],
+        "used_at": row["used_at"],
+        "used_by_endpoint": row["used_by_endpoint"],
+        "cancelled_at": row["cancelled_at"],
+        "state": state,
+    }
+
+
+class EndpointAlreadyEnrolled(Exception):
+    """The laptop id already has an active key of its own; IT must revoke it first."""
+
+
+def redeem_enrollment_code(code_hash: str, endpoint_id: str, key_hash: str) -> Optional[Dict[str, Any]]:
+    """Atomically use a one-time code and give endpoint_id a new key (replacing a
+    revoked one). Returns the code row, or None if the code is not usable. Raises
+    EndpointAlreadyEnrolled, without using the code, if endpoint_id has an active key:
+    a code must never let someone take over another laptop's identity."""
+    init_db()
+    now = _utc_now()
+    with sqlite3.connect(DB_PATH, timeout=10) as conn:
+        conn.row_factory = sqlite3.Row
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT * FROM enrollment_codes WHERE code_hash = ? AND used_at IS NULL AND cancelled_at IS NULL AND expires_at > ?",
+            (code_hash, now),
+        ).fetchone()
+        if not row:
+            return None
+        if conn.execute(
+            "SELECT 1 FROM endpoint_keys WHERE endpoint_id = ? AND revoked_at IS NULL", (endpoint_id,)
+        ).fetchone():
+            raise EndpointAlreadyEnrolled(endpoint_id)
+        conn.execute(
+            "UPDATE enrollment_codes SET used_at = ?, used_by_endpoint = ? WHERE code_id = ?",
+            (now, endpoint_id, row["code_id"]),
+        )
+        conn.execute(
+            """INSERT INTO endpoint_keys (endpoint_id, key_hash, created_at, enrolled_with) VALUES (?, ?, ?, ?)
+               ON CONFLICT(endpoint_id) DO UPDATE SET key_hash = excluded.key_hash, created_at = excluded.created_at,
+                   enrolled_with = excluded.enrolled_with, revoked_at = NULL, revoked_by = NULL, last_used_at = NULL""",
+            (endpoint_id, key_hash, now, row["code_id"]),
+        )
+        row = conn.execute("SELECT * FROM enrollment_codes WHERE code_id = ?", (row["code_id"],)).fetchone()
+    return _enrollment_row(row)
+
+
+def find_endpoint_key(key_hash: str) -> Optional[Dict[str, Any]]:
+    init_db()
+    with sqlite3.connect(DB_PATH, timeout=10) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute("SELECT * FROM endpoint_keys WHERE key_hash = ?", (key_hash,)).fetchone()
+    return dict(row) if row else None
+
+
+def get_endpoint_key(endpoint_id: str) -> Optional[Dict[str, Any]]:
+    init_db()
+    with sqlite3.connect(DB_PATH, timeout=10) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute("SELECT * FROM endpoint_keys WHERE endpoint_id = ?", (endpoint_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def endpoint_key_states() -> Dict[str, Dict[str, Any]]:
+    init_db()
+    with sqlite3.connect(DB_PATH, timeout=10) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute("SELECT endpoint_id, created_at, revoked_at, revoked_by, last_used_at FROM endpoint_keys").fetchall()
+    return {row["endpoint_id"]: dict(row) for row in rows}
+
+
+def touch_endpoint_key(endpoint_id: str) -> None:
+    """Record use, at most about once a minute per laptop to spare the database."""
+    with sqlite3.connect(DB_PATH, timeout=10) as conn:
+        now = datetime.now(timezone.utc)
+        conn.execute(
+            "UPDATE endpoint_keys SET last_used_at = ? WHERE endpoint_id = ? AND (last_used_at IS NULL OR last_used_at < ?)",
+            (now.isoformat(), endpoint_id, (now - timedelta(seconds=60)).isoformat()),
+        )
+
+
+def revoke_endpoint_key(endpoint_id: str, revoked_by: str) -> Optional[Dict[str, Any]]:
+    init_db()
+    with sqlite3.connect(DB_PATH, timeout=10) as conn:
+        conn.execute(
+            "UPDATE endpoint_keys SET revoked_at = ?, revoked_by = ? WHERE endpoint_id = ? AND revoked_at IS NULL",
+            (_utc_now(), revoked_by, endpoint_id),
+        )
+    return get_endpoint_key(endpoint_id)
 
 
 def list_endpoints(topology: Optional[str] = None) -> List[Dict[str, Any]]:

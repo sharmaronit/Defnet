@@ -114,6 +114,48 @@ export function useRemoveEndpoint() {
   });
 }
 
+/** Codes are listed only with the response key (they show who enrolled which laptop). */
+export function useEnrollmentCodes(responseKey: string) {
+  return useQuery({
+    queryKey: ["enrollment-codes", responseKey],
+    queryFn: () => api.fetchEnrollmentCodes(responseKey),
+    enabled: responseKey.length > 0,
+    refetchInterval: 10000,
+    refetchIntervalInBackground: false,
+    retry: false,
+  });
+}
+
+export function useCreateEnrollmentCode() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { label: string; requestedBy: string; expiresHours: number; responseKey: string }) =>
+      api.createEnrollmentCode(params.label, params.requestedBy, params.expiresHours, params.responseKey),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["enrollment-codes"] }),
+  });
+}
+
+export function useCancelEnrollmentCode() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { codeId: string; responseKey: string }) =>
+      api.cancelEnrollmentCode(params.codeId, params.responseKey),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["enrollment-codes"] }),
+  });
+}
+
+export function useRevokeEndpointKey() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { endpointId: string; reason: string; requestedBy: string; responseKey: string }) =>
+      api.revokeEndpointKey(params.endpointId, params.reason, params.requestedBy, params.responseKey),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["endpoints"] });
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
+}
+
 export function useResolveIncident() {
   const queryClient = useQueryClient();
   return useMutation({

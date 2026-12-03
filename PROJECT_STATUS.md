@@ -27,7 +27,7 @@ Website pages: Overview, Topology (digital twin), Simulation (attack replay), Ex
 **Secrets and private settings (never commit or print):**
 - `.defendnet-secrets.cmd`: telemetry key (laptops), response key (quarantine, remove laptop), other API keys. Loaded by `tools\load_secrets.ps1`.
 - `.defendnet-server-url`: this office PC's Tailscale HTTPS address.
-- `tools/agent/dist/DefendNetSetup.exe`: has the telemetry key inside. Share only with company laptops.
+- `tools/agent/dist/DefendNetSetup.exe`: no key inside since per-laptop keys (2026-12-04), only the private Tailscale address. A `-SharedKey` build does contain the shared key.
 
 ## How the live side works
 
@@ -43,13 +43,14 @@ Website pages: Overview, Topology (digital twin), Simulation (attack replay), Ex
    - **Report a problem:** form that sends to the dashboard as a "user report".
    - **My reports:** reports sent from this laptop.
    - **About.**
-5. **Setup** (`tools/agent/src/Setup.cs`): one exe with the server address and key inside.
-   - Options: `/quiet`, `/uninstall`, `/check`, `/server=`, `/key=`, `/name=`, `/sysmon`.
+5. **Setup** (`tools/agent/src/Setup.cs`): one exe with the server address inside (no key). The user types the enrollment code from IT.
+   - Options: `/quiet`, `/uninstall`, `/check`, `/server=`, `/code=`, `/key=`, `/name=`, `/sysmon`.
    - Exit codes: 0 ok, 1 failed, 2 bad arguments, 3 server or key rejected, 4 another setup already running.
    - Logs to `C:\ProgramData\DefendNet\Agent\logs\setup.log`; the agent logs to `agent.log` in the same folder.
-6. **Removing a laptop:** the **Remove** button on the website's Endpoints page, or `DELETE /api/endpoints/{id}?reason=…&requested_by=…` with the response key. It deletes the laptop's events, reports, commands and alerts. It's refused while the laptop is quarantined. The removal is recorded as a notification, which stays after the data is gone.
+6. **Per-laptop keys.** IT clicks **Add laptop** on the Endpoints page and gets a one-time code (`ABCD-EFGH-JKMN`, valid 1 to 7 days). Setup calls `POST /api/enroll` with it and saves the laptop's own `dnk_…` key; the server stores only SHA-256 hashes (tables `enrollment_codes`, `endpoint_keys`). A laptop key can act only for its own endpoint id (403 otherwise), and ingest from it is always recorded as that laptop. **Revoke key** on the website stops one laptop at once (401). Once a laptop has had its own key, the shared key is refused for it; `DEFENDNET_REQUIRE_ENROLLED_KEYS=1` refuses the shared key for everyone. A code cannot replace a laptop's active key (409; IT revokes first), so it cannot be used to take over another laptop. Findings import (`/api/vulnerabilities/ingest`) accepts the IT key or shared key for any laptop, a laptop key only for itself. Wrong codes: 20 per 10 minutes server-wide, then 429. Removing a laptop deletes its key too.
+7. **Removing a laptop:** the **Remove** button on the website's Endpoints page, or `DELETE /api/endpoints/{id}?reason=…&requested_by=…` with the response key. It deletes the laptop's events, reports, commands and alerts. It's refused while the laptop is quarantined. The removal is recorded as a notification, which stays after the data is gone.
 
-## Current state (2026-12-03)
+## Current state (2026-12-04)
 
 **Done and verified on the office PC:**
 - Tailscale installed and signed in; `tailscale serve` live, and HTTPS health check passes over the tailnet address.
@@ -59,7 +60,9 @@ Website pages: Overview, Topology (digital twin), Simulation (attack replay), Ex
 - Test laptop `agent-test-pc` and its test reports deleted. Only the office PC is registered.
 - Website **Remove** button for laptops (2026-12-04): backend test, TypeScript check and production build pass, and the website forwards the call to the backend (401 without a key). It hasn't been clicked in a browser yet.
 - The office PC's own agent intentionally talks to `http://127.0.0.1:8010`. The laptop installer in `dist/` points at the Tailscale address.
-- All Python tests pass: `.runtime-python310\python.exe -m unittest discover -s tests -t .`
+- **Per-laptop keys** (2026-12-04): backend tests (`tests/test_endpoint_keys_api.py`), TypeScript check and production build pass. Checked live against the running server: code created, setup-style enroll, own key accepted, other laptop's commands refused (403), `DefendNetSetup.exe /check` exit 0, revoke, then 401 and `/check` exit 3, office PC unaffected; the test laptop was removed afterwards. The **Add laptop** dialog and **Revoke key** button have not been clicked in a browser yet, and no real install has used a code yet.
+- `tools\agent\dist\DefendNetSetup.exe` is now the keyless enrollment build. The office PC's own agent still uses the shared key (that keeps working).
+- All Python tests pass (49): `.runtime-python310\python.exe -m unittest discover -s tests -t .`
 
 **Not verified yet:**
 - A real second laptop over Tailscale (install, events, report, quarantine and restore).
@@ -70,10 +73,10 @@ Website pages: Overview, Topology (digital twin), Simulation (attack replay), Ex
 
 1. **First real laptop over Tailscale.** On the laptop:
    - install Tailscale and sign in with the same account;
-   - run the current `tools\agent\dist\DefendNetSetup.exe`.
+   - on the website click **Endpoints > Add laptop**, then run the current `tools\agent\dist\DefendNetSetup.exe` on the laptop and type the code.
 
-   Then check that it appears on Telemetry/Endpoints, that a report from its app arrives, and that quarantine blocks the office PC but not the internet. Restore afterwards. Fix whatever breaks.
-2. **Per-laptop keys (phase 2).** Today every laptop shares one telemetry key. Add one-time enrolment codes that IT creates on the website; each laptop swaps its code for its own key, and IT can revoke one laptop without touching the others. Needs an Enroll/Revoke UI on the website.
+   Then check that its key shows **Own key**, that it appears on Telemetry/Endpoints, that a report from its app arrives, and that quarantine blocks the office PC but not the internet. Restore afterwards. Fix whatever breaks.
+2. **Finish moving off the shared key.** Enrol the office PC's own agent with a code (`DefendNetSetup.exe /quiet /server=http://127.0.0.1:8010 /code=…` via RunAs), then set `DEFENDNET_REQUIRE_ENROLLED_KEYS=1` for the backend (e.g. in `run.ps1`) and rotate the old shared key. The Mac heartbeat and older Python bundles still use the shared key: give them enrollment too or retire them first.
 3. **Mac agent.** Macs only send a heartbeat today (no quarantine). A real agent would forward events and quarantine using the Mac firewall (`pf`). Needs a Mac to test on.
 4. **Signed installer.** SmartScreen warns about the unsigned setup. Needs a code-signing certificate (paid); the user decides.
 5. Later phases from the rollout plan:

@@ -56,7 +56,10 @@ function Send-Command([string]$Id, [string]$Action) {
 }
 
 Write-Host '1. Install' -ForegroundColor Cyan
-$p = Start-Process $setup -ArgumentList '/quiet', "/server=$ServerUrl" -Wait -PassThru
+# Enrol with a one-time code, the way a new laptop does (works with keyless and keyed setups).
+$codeBody = @{ label = 'test_agent_elevated'; requested_by = 'test_agent_elevated'; expires_hours = 1 } | ConvertTo-Json
+$code = (Invoke-RestMethod -Method Post "$ServerUrl/api/enrollment-codes" -Headers $auth -ContentType 'application/json' -Body $codeBody).code
+$p = Start-Process $setup -ArgumentList '/quiet', "/server=$ServerUrl", "/code=$code" -Wait -PassThru
 Check 'setup exit code 0' ($p.ExitCode -eq 0) "(got $($p.ExitCode); see $env:TEMP\DefendNetSetup.log)"
 $svc = Get-Service DefendNetAgent -ErrorAction SilentlyContinue
 Check 'service running' ($svc -and $svc.Status -eq 'Running')
@@ -65,6 +68,7 @@ $config = Join-Path $env:ProgramData 'DefendNet\Agent\agent.json'
 $acl = (Get-Acl $config).Access | ForEach-Object { $_.IdentityReference.Value }
 Check 'settings readable only by SYSTEM and Administrators' (-not ($acl | Where-Object { $_ -match 'Users|Everyone' })) ($acl -join ', ')
 $id = (Get-Content $config -Raw | ConvertFrom-Json).endpoint_id
+Check 'enrolled with its own key' ("$((Get-Content $config -Raw | ConvertFrom-Json).api_key)" -like 'dnk_*')
 Check "reports to the server as $id" (Wait-Until { $e = Get-Endpoint $id; $e -and "$($e.agent_version)" -like 'windows-agent-*' } 30)
 
 Write-Host '2. Quarantine port 5432 only' -ForegroundColor Cyan

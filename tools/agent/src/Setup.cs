@@ -2,10 +2,15 @@
 //
 // Compiled together with Agent.cs (it reuses ApiClient, Json and Quarantine)
 // and with the agent exe, sysmonconfig.xml and an optional defaults.json
-// (server_url, api_key) embedded as resources by tools/agent/build_agent.ps1.
+// (server_url, and api_key only for a -SharedKey build) embedded as resources
+// by tools/agent/build_agent.ps1.
+//
+// A new laptop is enrolled with a one-time code IT creates on the website
+// (Endpoints > Add laptop). Setup swaps the code for this laptop's own key.
+// An update keeps the key already saved on the laptop, so needs no code.
 //
 //   DefendNetSetup.exe                         setup window
-//   DefendNetSetup.exe /quiet [/server=URL] [/key=KEY] [/name=ID] [/sysmon]
+//   DefendNetSetup.exe /quiet [/server=URL] [/code=CODE] [/key=KEY] [/name=ID] [/sysmon]
 //                                              unattended install (Intune etc.)
 //   DefendNetSetup.exe /uninstall [/quiet]     remove the agent
 //   DefendNetSetup.exe /check [/server=URL] [/key=KEY]
@@ -41,6 +46,7 @@ namespace DefendNet.Setup
     {
         public string ServerUrl = "";
         public string ApiKey = "";
+        public string EnrollCode = "";
         public string EndpointId = "";
         public bool InstallSysmon;
         public bool LaunchTray;
@@ -96,8 +102,15 @@ namespace DefendNet.Setup
             return url;
         }
 
-        /// <summary>Check the server answers and accepts the key, without registering anything.</summary>
-        public static bool CheckConnection(string serverUrl, string apiKey, Action<string> log)
+        /// <summary>The name this laptop reports as: /name=, else the saved one, else the computer name.</summary>
+        public static string TargetEndpointId(SetupOptions o)
+        {
+            if (!string.IsNullOrWhiteSpace(o.EndpointId)) return o.EndpointId.Trim();
+            return Json.Str(ExistingConfig(), "endpoint_id", AgentInfo.DefaultEndpointId());
+        }
+
+        /// <summary>Check the address is valid and the DefendNet server answers on it.</summary>
+        static bool ReachServer(string serverUrl, Action<string> log)
         {
             Uri uri;
             if (!Uri.TryCreate(serverUrl, UriKind.Absolute, out uri) || (uri.Scheme != "https" && uri.Scheme != "http"))
@@ -105,16 +118,10 @@ namespace DefendNet.Setup
                 log("The server address must start with https:// (for example https://office-pc.your-tailnet.ts.net).");
                 return false;
             }
-            if (string.IsNullOrWhiteSpace(apiKey))
-            {
-                log("The telemetry key is missing. Ask your DefendNet administrator for it.");
-                return false;
-            }
-            ApiClient api = new ApiClient(serverUrl, apiKey);
             int status;
             try
             {
-                api.TrySend("GET", "/health", null, out status);
+                new ApiClient(serverUrl, "").TrySend("GET", "/health", null, out status);
             }
             catch (Exception ex)
             {
@@ -128,10 +135,70 @@ namespace DefendNet.Setup
                 log(string.Format("{0} answered HTTP {1}; is this the DefendNet server?", serverUrl, status));
                 return false;
             }
-            // Auth runs before the lookup: a good key gets 404 for an unknown laptop, a bad key 401.
+            return true;
+        }
+
+        /// <summary>Swap a one-time enrollment code for this laptop's own key (stored in o.ApiKey).</summary>
+        static bool Enroll(SetupOptions o, string endpointId, Action<string> log)
+        {
+            if (!ReachServer(o.ServerUrl, log)) return false;
+            log("Enrolling this laptop with the code from IT...");
+            Dictionary<string, object> body = new Dictionary<string, object>();
+            body["code"] = o.EnrollCode.Trim();
+            body["endpoint_id"] = endpointId;
+            body["hostname"] = Environment.MachineName;
+            int status;
+            string text;
             try
             {
-                api.TrySend("GET", "/endpoints/__defendnet_setup_check__/commands/pending", null, out status);
+                text = new ApiClient(o.ServerUrl, "").TrySend("POST", "/enroll", body, out status);
+            }
+            catch (Exception ex)
+            {
+                log("Enrollment failed: " + ex.Message);
+                return false;
+            }
+            if (status == 200)
+            {
+                string key = "";
+                try { key = Json.Str(Json.ParseObject(text), "api_key", ""); }
+                catch (Exception) { }
+                if (key.Length == 0)
+                {
+                    log("The server accepted the code but sent no key back. Ask IT for a new code.");
+                    return false;
+                }
+                o.ApiKey = key;
+                o.EnrollCode = ""; // used up: never send it again
+                log("Enrolled. This laptop now has its own key.");
+                return true;
+            }
+            if (status == 409)
+                log("This laptop already has its own key. Leave the code empty to keep using it, or ask IT to revoke that key first.");
+            else if (status == 429) log("Too many wrong codes were tried on the server. Wait 10 minutes, then try again.");
+            else if (status == 404 || status == 405) log("The server is too old for enrollment codes. Ask IT to update DefendNet on the office PC.");
+            else if (status == 401 || status == 422)
+                log("The enrollment code was not accepted. It may be mistyped, already used, cancelled or expired. Ask IT for a new one.");
+            else log(string.Format("Enrollment failed: the server answered HTTP {0}.", status));
+            return false;
+        }
+
+        /// <summary>Check the server answers and accepts the key, without registering anything.</summary>
+        public static bool CheckConnection(string serverUrl, string apiKey, string endpointId, Action<string> log)
+        {
+            if (!ReachServer(serverUrl, log)) return false;
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                log("This laptop has no key yet. Enter the enrollment code from IT (Endpoints > Add laptop on the DefendNet website).");
+                return false;
+            }
+            ApiClient api = new ApiClient(serverUrl, apiKey);
+            int status;
+            // Auth runs before the lookup: a good key gets 200, or 404 for a laptop not
+            // registered yet; a wrong or revoked key 401, another laptop's key 403.
+            try
+            {
+                api.TrySend("GET", "/endpoints/" + Uri.EscapeDataString(endpointId) + "/commands/pending", null, out status);
             }
             catch (Exception ex)
             {
@@ -140,7 +207,10 @@ namespace DefendNet.Setup
             }
             if (status == 401 || status == 403)
             {
-                log("The server rejected the telemetry key. Ask your administrator for the current key.");
+                if (apiKey.StartsWith("dnk_"))
+                    log("The server no longer accepts this laptop's key (IT may have revoked it). Ask IT for a new enrollment code.");
+                else
+                    log("The server rejected the telemetry key. Ask IT for an enrollment code instead.");
                 return false;
             }
             if (status == 503)
@@ -158,7 +228,15 @@ namespace DefendNet.Setup
             {
                 o.ServerUrl = NormalizeUrl(o.ServerUrl);
                 o.ApiKey = (o.ApiKey ?? "").Trim();
-                if (!CheckConnection(o.ServerUrl, o.ApiKey, log)) return false;
+                o.EnrollCode = (o.EnrollCode ?? "").Trim();
+                string endpointId = TargetEndpointId(o);
+                if (o.EnrollCode.Length > 0)
+                {
+                    if (!Enroll(o, endpointId, log)) return false;
+                    // The code is used up now: save the key before anything else can fail.
+                    WriteConfig(o, log);
+                }
+                if (!CheckConnection(o.ServerUrl, o.ApiKey, endpointId, log)) return false;
 
                 StopService(log);
                 // An update closes the app to replace it; bring it back afterwards even in
@@ -479,9 +557,9 @@ namespace DefendNet.Setup
     public class SetupForm : Form
     {
         readonly TextBox server = new TextBox();
-        readonly TextBox key = new TextBox();
-        readonly CheckBox showKey = new CheckBox();
+        readonly TextBox code = new TextBox();
         readonly CheckBox sysmon = new CheckBox();
+        readonly SetupOptions defaults;
         readonly TextBox output = new TextBox();
         readonly Button install = new Button();
         readonly Button uninstall = new Button();
@@ -514,15 +592,15 @@ namespace DefendNet.Setup
             server.SetBounds(20, 128, 520, 24);
             server.Text = defaults.ServerUrl;
 
+            this.defaults = defaults;
             Label keyLabel = new Label();
-            keyLabel.Text = "Telemetry key";
-            keyLabel.SetBounds(20, 162, 400, 18);
-            key.SetBounds(20, 182, 440, 24);
-            key.UseSystemPasswordChar = true;
-            key.Text = defaults.ApiKey;
-            showKey.Text = "Show";
-            showKey.SetBounds(472, 184, 70, 22);
-            showKey.CheckedChanged += delegate { key.UseSystemPasswordChar = !showKey.Checked; };
+            keyLabel.Text = defaults.ApiKey.Length > 0
+                ? "Enrollment code from IT (optional: this laptop already has a key)"
+                : "Enrollment code from IT (for example ABCD-EFGH-JKMN)";
+            keyLabel.SetBounds(20, 162, 520, 18);
+            code.SetBounds(20, 182, 260, 24);
+            code.CharacterCasing = CharacterCasing.Upper;
+            code.Text = defaults.EnrollCode;
 
             bool hasSysmon = Installer.SysmonInstalled;
             sysmon.Text = hasSysmon
@@ -560,7 +638,7 @@ namespace DefendNet.Setup
             };
             AcceptButton = install;
 
-            Controls.AddRange(new Control[] { title, intro, serverLabel, server, keyLabel, key, showKey, sysmon, nameLabel, output, install, close, uninstall });
+            Controls.AddRange(new Control[] { title, intro, serverLabel, server, keyLabel, code, sysmon, nameLabel, output, install, close, uninstall });
         }
 
         void Log(string line)
@@ -577,7 +655,12 @@ namespace DefendNet.Setup
         {
             SetupOptions o = new SetupOptions();
             o.ServerUrl = server.Text;
-            o.ApiKey = key.Text;
+            // A run that already enrolled saved this laptop's own key: use it rather than
+            // the key known when the window opened, so a retry does not need a new code.
+            string savedKey = Json.Str(Installer.ExistingConfig(), "api_key", "");
+            o.ApiKey = savedKey.StartsWith("dnk_") ? savedKey : defaults.ApiKey;
+            o.EnrollCode = code.Text;
+            o.EndpointId = defaults.EndpointId;
             o.InstallSysmon = sysmon.Enabled && sysmon.Checked;
             o.LaunchTray = true;
             install.Enabled = uninstall.Enabled = close.Enabled = false;
@@ -590,6 +673,7 @@ namespace DefendNet.Setup
                 BeginInvoke(new Action(delegate
                 {
                     close.Enabled = true;
+                    if (o.EnrollCode.Length == 0) code.Text = ""; // the code was used, even if a later step failed
                     install.Enabled = isInstall || !ok;
                     uninstall.Visible = Installer.IsInstalled;
                     uninstall.Enabled = true;
@@ -629,7 +713,10 @@ namespace DefendNet.Setup
             // An existing install keeps its address and key unless new ones are given.
             Dictionary<string, object> existing = Installer.ExistingConfig();
             if (o.ServerUrl.Length == 0) o.ServerUrl = Json.Str(existing, "server_url", "");
-            if (o.ApiKey.Length == 0) o.ApiKey = Json.Str(existing, "api_key", "");
+            string savedKey = Json.Str(existing, "api_key", "");
+            // A laptop's own key always beats a shared key built into this setup: the
+            // server refuses the shared key for a laptop that has been enrolled.
+            if (o.ApiKey.Length == 0 || savedKey.StartsWith("dnk_")) o.ApiKey = savedKey;
             return o;
         }
 
@@ -649,6 +736,7 @@ namespace DefendNet.Setup
                 else if (lower == "sysmon") o.InstallSysmon = true;
                 else if (lower.StartsWith("server=")) o.ServerUrl = a.Substring(7);
                 else if (lower.StartsWith("key=")) o.ApiKey = a.Substring(4);
+                else if (lower.StartsWith("code=")) o.EnrollCode = a.Substring(5);
                 else if (lower.StartsWith("name=")) o.EndpointId = a.Substring(5);
                 else
                 {
@@ -662,7 +750,7 @@ namespace DefendNet.Setup
             {
                 AttachConsole(-1);
                 Console.WriteLine();
-                return Installer.CheckConnection(Installer.NormalizeUrl(o.ServerUrl), o.ApiKey, Console.WriteLine) ? 0 : 3;
+                return Installer.CheckConnection(Installer.NormalizeUrl(o.ServerUrl), o.ApiKey, Installer.TargetEndpointId(o), Console.WriteLine) ? 0 : 3;
             }
 
             if (!IsAdministrator())
