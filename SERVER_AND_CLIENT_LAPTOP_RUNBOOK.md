@@ -27,14 +27,100 @@ What each agent can do:
 
 | Agent | Online status | Detections | Quarantine/restore |
 |---|---|---|---|
-| Sysmon forwarder (`tools/sysmon`, section 10) | Yes | Sysmon process/network events and Defender alerts | **Yes** (Windows Firewall rules on the protected ports) |
+| **DefendNet Agent** (`DefendNetSetup.exe`, section 1B) | Yes, as a Windows service | Sysmon events and Defender alerts | **Yes** (Windows Firewall rules on the protected ports) |
+| Sysmon forwarder (`tools/sysmon`, section 10, legacy Python) | Yes | Sysmon process/network events and Defender alerts | **Yes** (Windows Firewall rules on the protected ports) |
 | `windows_live_endpoint_agent.ps1` (section 6) | Yes | Defender alerts; optional safe demo detection | No |
 | `windows_heartbeat_agent.ps1` (section 5) | Yes | No | No |
 | macOS agents (section 8) | Yes | Optional safe demo detection only | No |
 
 Heartbeat-only agents report `response_capable=false`. The dashboard hides the quarantine button for them and the API rejects commands for them with `409`, so a command never gets stuck pending.
 
-All devices must join the same trusted Wi-Fi, Ethernet LAN, or hotspot. For a quick live demonstration, make the server laptop the Wi-Fi hotspot and connect the other laptops to it.
+There are two ways to connect laptops:
+
+- **Laptops on different networks (office, home, hotspot): use section 1A.** The office PC gets a fixed HTTPS address through Tailscale, and every laptop reports to it from anywhere. This is the normal setup.
+- **Everything on one Wi-Fi, LAN or hotspot (quick demo).** Use the server's LAN IP as in sections 3 and 9. The bundles break whenever that IP changes, and traffic is plain HTTP.
+
+---
+
+## 1A. Laptops on different networks (Tailscale)
+
+Tailscale joins the office PC and the company laptops into one private, encrypted network. The office PC gets a permanent address such as `https://office-pc.your-tailnet.ts.net` that works from any network. No router ports are opened. The backend stays on `127.0.0.1:8010` and Tailscale forwards HTTPS to it.
+
+**One time, in the Tailscale admin console (company account):**
+
+1. Create the tailnet (sign up at <https://tailscale.com> with the company Google or Microsoft account).
+2. In **DNS**, turn on **MagicDNS** and, under **HTTPS Certificates**, click **Enable**.
+3. Optional but recommended: in **Access controls**, allow laptops to reach only the office PC on port 443, not each other.
+
+**On the office PC:**
+
+1. Install Tailscale for Windows (<https://tailscale.com/download/windows>, about 50 MB on C:) and sign in.
+2. Start DefendNet with `run.ps1`.
+3. Publish it and rebuild the laptop bundles for the new address:
+
+   ```powershell
+   cd D:\DefendNet
+   powershell -ExecutionPolicy Bypass -File tools\tailscale\setup_office_server.ps1 -BuildBundles
+   ```
+
+   The script checks Tailscale, publishes the backend on `https://<pc>.<tailnet>.ts.net`, saves that address to `.defendnet-server-url` (not committed), checks `/api/health` through it, and rebuilds the heartbeat bundles (section 9) and the Sysmon bundle (section 10) to use it. `tailscale serve` keeps running after a reboot. Stop it with `-Stop`.
+
+**On each company laptop:**
+
+1. Install Tailscale (Windows or macOS) and sign in to the same company account.
+2. Windows: run `DefendNetSetup.exe` (section 1B). Mac: run `DefendNet-Mac-Connect.zip` (heartbeat only for now).
+
+The same bundle works on every laptop: each one reports under its own computer name, so laptops never overwrite each other. The dashboard stays on the office PC at `http://127.0.0.1:5173`.
+
+Check from any laptop: open `https://<pc>.<tailnet>.ts.net/api/health` in a browser.
+
+> Bundles contain the telemetry key. Share them only with company laptops, and rebuild them after every key rotation. If you later use Tailscale pre-auth keys for unattended installs, treat them as secrets too: never commit them.
+
+---
+
+## 1B. DefendNet Agent for Windows laptops (recommended)
+
+`DefendNetSetup.exe` installs the **DefendNet Agent**, a Windows service that replaces the double-click scripts and the Python forwarder. It needs nothing else installed (it uses the .NET Framework built into Windows 10/11), starts with Windows, restarts itself if it stops, and keeps working when the laptop changes network.
+
+What the agent does every 5 seconds:
+
+- sends a heartbeat (shown under its computer name, for example `ronit`);
+- forwards new Sysmon events (process, network, file, registry) and Microsoft Defender detections;
+- applies **quarantine / restore** commands from the dashboard;
+- after a network outage, catches up on the events it missed (it reads the Windows event log by record number and only moves on once the server has them). On first install it starts from "now", not the laptop's whole history.
+
+**Build it on the office PC** (done automatically by `setup_office_server.ps1 -BuildBundles`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\agent\build_agent.ps1
+```
+
+This writes `tools\agent\dist\DefendNetSetup.exe` (about 90 KB), prefilled with the saved Tailscale address and the telemetry key. Add `-NoKey` to have setup ask for the key instead. The file contains the key: share it only with company laptops (git ignores it). Rebuild it after every key rotation.
+
+**Install on a laptop:** run `DefendNetSetup.exe` and click **Install**. Windows asks for administrator rights. Setup checks that the server answers and accepts the key before changing anything, can install Microsoft Sysmon (downloaded from Microsoft) for live detection, and turns off the old Python forwarder task if it finds one. The laptop appears on the dashboard within a few seconds.
+
+| Task | Command |
+|---|---|
+| Unattended install (Intune, GPO) | `DefendNetSetup.exe /quiet /sysmon` (add `/server=URL /key=KEY` to override; log in `%TEMP%\DefendNetSetup.log`) |
+| Test the server and key only | `DefendNetSetup.exe /check` (exit code 0 = OK, 3 = rejected) |
+| Update | run a newer `DefendNetSetup.exe`; settings and laptop name are kept |
+| Uninstall | **Settings → Apps → DefendNet Agent**, or `DefendNetSetup.exe /uninstall [/quiet]`. It removes any quarantine rules, the service, and the saved key. Sysmon stays. |
+
+**What the laptop user sees: the DefendNet tray app.** Setup also installs `DefendNetTray.exe`, which starts at every sign-in and puts a shield icon next to the clock. The coloured dot on the icon shows the status: teal protected, amber not connected, red quarantined or service stopped. Clicking the icon opens a status window with:
+
+- the status in plain words (for example *Quarantined by your security team: connections to other company devices are blocked, the internet still works, contact IT*);
+- laptop name, server, Tailscale address, last contact, whether live detection (Sysmon) is on, and events sent today;
+- **Check connection**, which makes the agent contact the server immediately;
+- **Report a problem**: the user picks a category (suspicious email or link, unknown program or pop-up, slow or strange laptop, lost or stolen, other) and describes it. The report appears on the dashboard's Endpoints page as *Reported by laptop user*, with the laptop name and the Windows user;
+- recent activity (connected, problems, quarantine applied or lifted, reports sent).
+
+The app also shows a Windows notification when the laptop is quarantined or released, or has been offline for more than 90 seconds. It opens by itself the first time each user signs in after install. Closing the window or hiding the icon does not stop protection: the service keeps running. The app talks to the service over a local pipe and never sees the telemetry key.
+
+Files on the laptop: program in `C:\Program Files\DefendNet\Agent`; settings, state and logs in `C:\ProgramData\DefendNet\Agent` (readable by administrators only, because they contain the key). Troubleshoot with `logs\agent.log` there.
+
+**What quarantine blocks.** The quarantine rules block inbound TCP to the protected ports, and outbound TCP to those ports **towards private and tailnet networks only** (10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, fc00::/7, fe80::/10). The DefendNet server's own addresses are cut out of those ranges. That contains lateral movement inside the company while the laptop can still receive the **restore** command, and Tailscale's relays (public, TCP 443) keep working. It does **not** cut the laptop off from the internet. The Python forwarder uses the same rules.
+
+Windows shows a SmartScreen warning for the setup until it is code-signed (choose **More info → Run anyway**). Sign it with the company's code-signing certificate before a wide rollout.
 
 ---
 
@@ -200,13 +286,12 @@ Copy this file from the server to each Windows client laptop:
 D:\DefendNet\tools\endpoint_heartbeat\windows_heartbeat_agent.ps1
 ```
 
-On each Windows client laptop, open PowerShell in the folder containing the file and run the following. Use a **unique** endpoint ID for every laptop.
+On each Windows client laptop, open PowerShell in the folder containing the file and run the following. Without `-EndpointId` the laptop reports under its own computer name (lowercased), which is unique per laptop. Pass `-EndpointId` only to choose a different name. Use the Tailscale address from section 1A, or `http://SERVER_IP:8010` on a single LAN.
 
 ```powershell
 .\windows_heartbeat_agent.ps1 `
-  -ApiUrl 'http://SERVER_IP:8010' `
+  -ApiUrl 'https://office-pc.your-tailnet.ts.net' `
   -ApiKey 'TELEMETRY_INGEST_API_KEY' `
-  -EndpointId 'laptop-b' `
   -Topology 'enterprise_20n' `
   -PollSeconds 5
 ```
@@ -310,12 +395,11 @@ To run it by hand, copy `tools/endpoint_heartbeat/macos_heartbeat_agent.sh` to t
 chmod +x macos_heartbeat_agent.sh
 export DEFENDNET_API_URL='http://SERVER_IP:8010'
 export DEFENDNET_INGEST_API_KEY='TELEMETRY_INGEST_API_KEY'
-export DEFENDNET_ENDPOINT_ID='macbook-demo'
 export DEFENDNET_TOPOLOGY='enterprise_20n'
 ./macos_heartbeat_agent.sh
 ```
 
-Keep the terminal open. Stop it with `Ctrl+C`. Add `export DEFENDNET_EMIT_SIMULATED_DETECTION=1` before starting it to send one safe demo detection instead.
+The Mac reports under its network name (`scutil --get LocalHostName`, lowercased). Set `DEFENDNET_ENDPOINT_ID` only to choose a different name. Keep the terminal open. Stop it with `Ctrl+C`. Add `export DEFENDNET_EMIT_SIMULATED_DETECTION=1` before starting it to send one safe demo detection instead.
 
 `macos_connect_agent.sh` is an interactive alternative: it asks for the server URL (unless `DEFENDNET_API_URL` is set) and the telemetry key, so nothing is stored in the file.
 
@@ -323,16 +407,18 @@ Keep the terminal open. Stop it with `Ctrl+C`. Add `export DEFENDNET_EMIT_SIMULA
 
 ## 9. Direct-connect bundles for a demo
 
-The project can generate Windows and macOS heartbeat bundles prefilled with the current server IP and telemetry key.
+The project can generate Windows and macOS heartbeat bundles prefilled with the server address and telemetry key.
 
-On the server laptop, after creating `.defendnet-secrets.cmd`, connect to the Wi-Fi/hotspot and run:
+On the server, after creating `.defendnet-secrets.cmd`, run:
 
 ```powershell
 cd D:\DefendNet
 .\tools\endpoint_heartbeat\rebuild_direct_connect_bundles.ps1
+# or choose the address yourself:
+.\tools\endpoint_heartbeat\rebuild_direct_connect_bundles.ps1 -ServerUrl 'https://office-pc.your-tailnet.ts.net'
 ```
 
-The script detects the server laptop's current LAN IP and uses port 8010. **Run it on the demo network itself** (for example after turning on the hotspot): if the IP changes, the bundles point at the wrong address. Rerun it after every key rotation.
+Without `-ServerUrl` the script uses the Tailscale address saved by section 1A. If there is none, it falls back to the server's current LAN IP on port 8010 and warns you. Those LAN bundles work only on that network, so **run it on the demo network itself**: if the IP changes, the bundles point at the wrong address. Rerun it after every key rotation.
 
 The output appears here:
 
@@ -350,7 +436,7 @@ D:\DefendNet\tools\endpoint_heartbeat\dist\
 
 Transfer the appropriate ZIP file privately, extract it, and run its launcher.
 
-> The generated Windows bundle uses one preset endpoint ID. For more than one Windows client, use the manual command in section 5 or edit the launcher so each laptop has a unique endpoint ID. Do not distribute a bundle outside the trusted demo network because it contains the telemetry key.
+> The Windows and Mac connect bundles contain no endpoint ID: each laptop reports under its own computer name, so one bundle serves any number of laptops. The two judge-demo bundles keep their fixed labels. Do not distribute a bundle outside the company, because it contains the telemetry key.
 
 ---
 

@@ -52,6 +52,7 @@ function isSimulatedDetection(event: TelemetryEvent) {
 
 function eventLabel(event: TelemetryEvent) {
   if (event.event_type === "malware_detected") return isSimulatedDetection(event) ? "Demo detection (harmless)" : "Defender detection";
+  if (event.event_type === "user_report") return "Reported by laptop user";
   const text = event.event_type.replaceAll("_", " ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

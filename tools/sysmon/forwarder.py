@@ -19,6 +19,7 @@ Environment variables:
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 import platform
@@ -352,6 +353,58 @@ def get_pending_commands(cfg: ForwarderConfig) -> List[Dict[str, Any]]:
     return response.json().get("commands", [])
 
 
+# Outbound quarantine covers private and tailnet ranges only (lateral movement).
+# Windows Firewall block rules beat allow rules, so the DefendNet server's own
+# addresses are cut out of these ranges instead: otherwise a laptop that reaches
+# the server over HTTPS (Tailscale, port 443) could never receive "restore".
+CONTAINED_RANGES = (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "100.64.0.0/10",
+    "fc00::/7", "fe80::/10",
+)
+
+
+def server_addresses(cfg: ForwarderConfig) -> List[Any] | None:
+    """Resolved addresses of the DefendNet server, or None when the name does not resolve."""
+    from urllib.parse import urlparse
+
+    host = urlparse(cfg.ingest_url).hostname or ""
+    try:
+        return [ipaddress.ip_address(host)]
+    except ValueError:
+        pass
+    try:
+        return sorted({ipaddress.ip_address(info[4][0].split("%")[0]) for info in socket.getaddrinfo(host, None)}, key=str)
+    except (OSError, ValueError):
+        return None
+
+
+def blocked_remote_ranges(keep_open: List[Any] | None) -> List[str]:
+    ranges: List[str] = []
+    for cidr in CONTAINED_RANGES:
+        net = ipaddress.ip_network(cidr)
+        if keep_open is None and (cidr.startswith("100.") or cidr.startswith("fc00:")):
+            continue  # server name did not resolve (Tailscale down?): keep tailnet ranges open
+        pieces = [(int(net.network_address), int(net.broadcast_address))]
+        for ip in keep_open or []:
+            if ip.version != net.version:
+                continue
+            x = int(ip)
+            next_pieces = []
+            for lo, hi in pieces:
+                if not lo <= x <= hi:
+                    next_pieces.append((lo, hi))
+                    continue
+                if x > lo:
+                    next_pieces.append((lo, x - 1))
+                if x < hi:
+                    next_pieces.append((x + 1, hi))
+            pieces = next_pieces
+        make = ipaddress.IPv4Address if net.version == 4 else ipaddress.IPv6Address
+        for lo, hi in pieces:
+            ranges.append(str(make(lo)) if lo == hi else f"{make(lo)}-{make(hi)}")
+    return ranges
+
+
 def apply_response_command(
     cfg: ForwarderConfig,
     command: Dict[str, Any],
@@ -365,10 +418,12 @@ def apply_response_command(
         if not ports:
             return False, {}, "No protected ports were supplied"
         port_csv = ",".join(str(port) for port in ports)
+        remote = ",".join(f"'{r}'" for r in blocked_remote_ranges(server_addresses(cfg)))
         script = (
             f"Get-NetFirewallRule -Group '{group}' -ErrorAction SilentlyContinue | Remove-NetFirewallRule; "
             f"New-NetFirewallRule -DisplayName 'DefendNet Quarantine Outbound' -Group '{group}' "
-            f"-Direction Outbound -Action Block -Protocol TCP -RemotePort '{port_csv}' | Out-Null; "
+            f"-Direction Outbound -Action Block -Protocol TCP -RemotePort {port_csv} "
+            f"-RemoteAddress @({remote}) | Out-Null; "
             f"New-NetFirewallRule -DisplayName 'DefendNet Quarantine Inbound' -Group '{group}' "
             f"-Direction Inbound -Action Block -Protocol TCP -LocalPort '{port_csv}' | Out-Null"
         )
