@@ -467,6 +467,80 @@ export async function runSimulation(
   return res.json();
 }
 
+/** One simulated attack, as reported live while a run is in progress. */
+export type LiveAttack = {
+  episode: number;
+  path: string[];
+  /** Links the attacker crossed, in order: [from, to]. */
+  hops: [string, string][];
+  reached: boolean;
+  detected: boolean;
+  steps: number;
+};
+
+export type SimulationJob = {
+  job_id: string;
+  status: "running" | "done" | "failed" | "cancelled";
+  topology: string;
+  transition_engine: TransitionEngine;
+  seed: number;
+  total: number;
+  done: number;
+  reached: number;
+  detected: number;
+  ran_out: number;
+  success_rate: number;
+  attacks_per_second: number;
+  elapsed_seconds: number;
+  eta_seconds: number | null;
+  /** Times each node was taken so far (entry nodes excluded). */
+  node_hits: Record<string, number>;
+  /** Times each link "source||target" was crossed so far. */
+  edge_hits: Record<string, number>;
+  recent: LiveAttack[];
+  started_at: string;
+  simulation_id: string | null;
+  error: string | null;
+};
+
+/** Start a world-model run in the background. If one is already running, returns that one. */
+export async function startSimulationJob(params: {
+  topology: string;
+  n_episodes: number;
+  seed: number;
+  transition_engine: TransitionEngine;
+}): Promise<SimulationJob> {
+  const res = await fetch(`${API_BASE}/simulate/jobs`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...params, data_source: "simulation", mode: "reality" }),
+  });
+  if (res.status === 409) {
+    const current = await fetchCurrentSimulationJob();
+    if (current) return current;
+  }
+  if (!res.ok) throw new Error(await errorMessage(res, "Failed to start the simulation"));
+  return res.json();
+}
+
+export async function fetchSimulationJob(jobId: string): Promise<SimulationJob> {
+  const res = await fetch(`${API_BASE}/simulate/jobs/${encodeURIComponent(jobId)}`);
+  if (!res.ok) throw new Error(await errorMessage(res, "Lost track of the running simulation"));
+  return res.json();
+}
+
+export async function fetchCurrentSimulationJob(): Promise<SimulationJob | null> {
+  const res = await fetch(`${API_BASE}/simulate/jobs/current`);
+  if (!res.ok) return null;
+  return (await res.json()).job ?? null;
+}
+
+export async function cancelSimulationJob(jobId: string): Promise<SimulationJob> {
+  const res = await fetch(`${API_BASE}/simulate/jobs/${encodeURIComponent(jobId)}/cancel`, { method: "POST" });
+  if (!res.ok) throw new Error(await errorMessage(res, "Couldn't stop the simulation"));
+  return res.json();
+}
+
 export async function fetchReplayLatest(
   topology: string = "enterprise_20n",
   mode: AppMode = "reality",

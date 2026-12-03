@@ -11,11 +11,15 @@ import {
 } from "@/components/soc/Shell";
 import { ChartCard, Donut, TrendLine } from "@/components/soc/Charts";
 import { NetworkFlow } from "@/components/soc/NetworkFlow";
+import { LivePanel, LiveProgress, duration, useSampledAttack } from "@/components/soc/LiveRun";
 import {
+  useCancelSimulationJob,
+  useCurrentSimulationJob,
   useLatestSavedRun,
   useSavedSimulation,
   useSavedSimulations,
-  useSimulation,
+  useSimulationJob,
+  useStartSimulationJob,
   useStatus,
   useTopologies,
   useTopology,
@@ -93,7 +97,33 @@ function Simulation() {
   const savedRuns = useSavedSimulations();
   const latest = useLatestSavedRun(topologyKey);
   const chosen = useSavedSimulation(selectedSavedId);
-  const simMutation = useSimulation();
+  const startJob = useStartSimulationJob();
+  const cancelJob = useCancelSimulationJob();
+  const [jobId, setJobId] = useState<string | null>(null);
+  const currentJob = useCurrentSimulationJob();
+  const jobQuery = useSimulationJob(jobId);
+  const job = jobQuery.data;
+  const running = job?.status === "running" || startJob.isPending;
+  const liveAttack = useSampledAttack(job);
+
+  // Pick up a run that was already going when this page opened.
+  useEffect(() => {
+    const current = currentJob.data;
+    if (current && !jobId) {
+      setJobId(current.job_id);
+      setTopologyKey(current.topology);
+      setEpisodes(current.total);
+      setSeed(current.seed);
+      setEngine(current.transition_engine);
+    }
+  }, [currentJob.data, jobId]);
+
+  // When the run finishes, show its result.
+  useEffect(() => {
+    if (job?.status === "done" && job.simulation_id && job.topology === topologyKey) {
+      setSelectedSavedId(job.simulation_id);
+    }
+  }, [job?.status, job?.simulation_id, job?.topology, topologyKey]);
 
   const detail = chosen.data ?? latest.detail;
   const run = chosen.data ?? latest.run;
@@ -146,19 +176,27 @@ function Simulation() {
     } catch {
       /* settings just aren't remembered */
     }
-    simMutation.mutate(
+    startJob.mutate(
       { topology: topologyKey, n_episodes: episodes, seed, transition_engine: engine },
-      { onSuccess: () => setSelectedSavedId(null) },
+      { onSuccess: (started) => setJobId(started.job_id) },
     );
   };
 
-  const n = result?.n_episodes ?? run?.completed_episodes ?? 0;
-  const reached = result?.successful_runs ?? run?.successful_runs ?? 0;
-  const detected = result?.detected_runs ?? 0;
+  const liveCounts = job?.status === "running" && job.topology === topologyKey ? job : null;
+  const n = liveCounts ? liveCounts.done : (result?.n_episodes ?? run?.completed_episodes ?? 0);
+  const reached = liveCounts ? liveCounts.reached : (result?.successful_runs ?? run?.successful_runs ?? 0);
+  const detected = liveCounts ? liveCounts.detected : (result?.detected_runs ?? 0);
   const stopped = Math.max(0, n - reached - detected);
   const topRoutes = (detail?.paths ?? []).slice(0, 8);
   const maxShare = Math.max(0.0001, ...topRoutes.map((p) => p.frequency));
   const topologyOptions = Object.keys(topologies.data?.topologies ?? { [topologyKey]: true });
+  const liveView = job?.status === "running" && job.topology === topologyKey;
+  const liveShare = (hits: Record<string, number>) =>
+    Object.fromEntries(Object.entries(hits).map(([k, v]) => [k, job && job.done ? v / job.done : 0]));
+  const nodeTypes = Object.fromEntries(
+    (twin.data?.nodes ?? []).map((x: { node_id: string; node_type?: string }) => [x.node_id, x.node_type]),
+  );
+  const runError = startJob.error?.message ?? jobQuery.error?.message ?? (job?.status === "failed" ? job.error : null);
 
   return (
     <Shell>
@@ -178,6 +216,7 @@ function Simulation() {
               <select
                 value={topologyKey}
                 onChange={(e) => setTopologyKey(e.target.value)}
+                disabled={running}
                 className={inputClass}
               >
                 {topologyOptions.map((key) => (
@@ -224,24 +263,32 @@ function Simulation() {
               />
             </label>
             <button
-              disabled={!allowedToRun || simMutation.isPending || !!validationError}
+              disabled={!allowedToRun || running || !!validationError}
               onClick={runSimulation}
               className={`${buttonPrimary} h-[38px] justify-center px-6`}
             >
-              {simMutation.isPending ? "Running…" : "Run simulation"}
+              {running ? "Running…" : "Run simulation"}
             </button>
           </div>
-          <p className="mt-3 text-[12px] text-muted-foreground">
-            {simMutation.isPending
-              ? `Running ${episodes.toLocaleString()} simulated attacks, about ${estimatedSeconds} seconds…`
-              : (validationError ??
-                `Takes about ${estimatedSeconds} seconds. The same seed always gives the same result.`)}
-          </p>
-          {simMutation.error && (
-            <p className="mt-2 text-[13px] text-attack">
-              Simulation failed: {simMutation.error.message}
+          {job?.status === "running" ? (
+            <LiveProgress
+              job={job}
+              stopping={cancelJob.isPending || cancelJob.isSuccess}
+              onStop={() => cancelJob.mutate(job.job_id)}
+            />
+          ) : (
+            <p className="mt-3 text-[12px] text-muted-foreground">
+              {startJob.isPending
+                ? "Starting the world model…"
+                : job?.status === "done"
+                  ? `Finished ${job.total.toLocaleString()} simulated attacks in ${duration(job.elapsed_seconds)}. The most common route is replayed below.`
+                  : job?.status === "cancelled"
+                    ? `Stopped after ${job.done.toLocaleString()} of ${job.total.toLocaleString()} attacks. Nothing was saved.`
+                    : (validationError ??
+                      `Takes about ${estimatedSeconds} seconds; you can watch the attacks live. The same seed always gives the same result.`)}
             </p>
           )}
+          {runError && <p className="mt-2 text-[13px] text-attack">Simulation failed: {runError}</p>}
           {!allowedToRun && (
             <div className="mt-3">
               <Locked>
@@ -255,10 +302,16 @@ function Simulation() {
         <div className="grid items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_340px]">
           <ChartCard
             title={
-              replay?.reaches_critical_asset ? "Most common successful route" : "Most common route"
+              liveView
+                ? "Live: the attacker at work"
+                : replay?.reaches_critical_asset
+                  ? "Most common successful route"
+                  : "Most common route"
             }
             subtitle={
-              run
+              liveView
+                ? `${job.attacks_per_second > 0 ? `One simulated attacker at a time, picked from the ${job.attacks_per_second.toLocaleString()} per second being run.` : "Starting the world model…"} Links thicken and machines get a ring as more attackers use them.`
+                : run
                 ? `${percent(run.success_rate)} of ${n.toLocaleString()} attacks reached a crown jewel. ${
                     (result?.transition_engine ?? replay?.evidence?.model.transition_engine) ===
                     "gnn"
@@ -271,10 +324,12 @@ function Simulation() {
             <NetworkFlow
               nodes={twin.data?.nodes ?? []}
               edges={twin.data?.edges ?? []}
-              route={steps.map((s) => s.node_id)}
+              route={liveView ? [] : steps.map((s) => s.node_id)}
               routeProgress={step}
-              edgeTraffic={result?.edge_frequency}
-              selected={frame?.node_id ?? null}
+              edgeTraffic={liveView ? liveShare(job.edge_hits) : result?.edge_frequency}
+              nodeTraffic={liveView ? liveShare(job.node_hits) : undefined}
+              liveAttack={liveView && liveAttack ? { id: liveAttack.episode, hops: liveAttack.hops, reached: liveAttack.reached } : null}
+              selected={liveView ? null : (frame?.node_id ?? null)}
               onSelect={(id) => {
                 const index = steps.findIndex((s) => s.node_id === id);
                 if (index >= 0) {
@@ -283,7 +338,7 @@ function Simulation() {
                 }
               }}
             />
-            {steps.length > 0 && (
+            {!liveView && steps.length > 0 && (
               <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-border pt-4">
                 <button
                   onClick={() => {
@@ -336,9 +391,11 @@ function Simulation() {
             )}
           </ChartCard>
 
-          <aside className="panel p-5" aria-live="polite" aria-label="Current step">
-            <div key={frame?.node_id ?? "none"} className="dn-fade">
-              {!frame ? (
+          <aside className="panel p-5" aria-live={liveView ? "off" : "polite"} aria-label={liveView ? "Live run" : "Current step"}>
+            <div key={liveView ? "live" : (frame?.node_id ?? "none")} className="dn-fade">
+              {liveView ? (
+                <LivePanel job={job} nodeTypes={nodeTypes} />
+              ) : !frame ? (
                 <p className="text-[13px] text-muted-foreground">
                   The current step of the replay is explained here.
                 </p>
@@ -406,7 +463,7 @@ function Simulation() {
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <ChartCard
             title="Most used routes"
-            subtitle="Share of simulated attacks that took each route"
+            subtitle={liveCounts ? "From the last finished run; updates when this run ends" : "Share of simulated attacks that took each route"}
             table={[
               ["Route", "Attacks", "Share"],
               ...topRoutes.map((p) => [
@@ -468,8 +525,8 @@ function Simulation() {
             )}
           </ChartCard>
           <ChartCard
-            title="How this run's attacks ended"
-            subtitle={n ? `${n.toLocaleString()} simulated attacks` : undefined}
+            title={liveCounts ? "How the attacks are ending, live" : "How this run's attacks ended"}
+            subtitle={n ? `${n.toLocaleString()} simulated attacks${liveCounts ? " so far" : ""}` : undefined}
             table={[
               ["Outcome", "Attacks"],
               ["Reached a crown jewel", String(reached)],

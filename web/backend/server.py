@@ -493,6 +493,7 @@ def _run_attack_analysis(
     data_source: str = "simulation",
     telemetry_weight: float = 0.4,
     transition_engine: str = "rule_based",
+    progress: Optional[Any] = None,
 ) -> dict:
     transition_engine = _require_engine(transition_engine)
     agent_path = str(PROJECT_ROOT / AGENT_PATH)
@@ -511,6 +512,8 @@ def _run_attack_analysis(
         data_source=data_source,
         telemetry_weight=telemetry_weight,
     )
+    if progress is not None:
+        return provider.run_attack_analysis(n_episodes=n_episodes, seed=seed, progress=progress)
     return provider.run_attack_analysis(n_episodes=n_episodes, seed=seed)
 
 
@@ -2363,6 +2366,162 @@ def topology_details(
 
 @app.post("/api/simulate")
 def simulate(payload: SimulationRequest) -> dict:
+    return _execute_simulation(payload)
+
+
+class SimulationCancelled(Exception):
+    pass
+
+
+class SimulationJob:
+    """A world-model run in a background thread, observed live by the Attack replay page.
+
+    The analyzer reports after every simulated attack; this keeps running totals
+    and the last few attacks so the page can poll a small snapshot."""
+
+    RECENT = 14
+
+    def __init__(self, payload: SimulationRequest):
+        self.job_id = "JOB-" + uuid.uuid4().hex[:10].upper()
+        self.payload = payload
+        self.lock = threading.Lock()
+        self.status = "running"
+        self.total = payload.n_episodes
+        self.done = 0
+        self.reached = 0
+        self.detected = 0
+        self.node_hits: Dict[str, int] = {}
+        self.edge_hits: Dict[str, int] = {}
+        self.recent: List[Dict[str, Any]] = []
+        self.started = time.monotonic()
+        self.started_at = datetime.now(timezone.utc).isoformat()
+        self.finished: Optional[float] = None
+        self.simulation_id: Optional[str] = None
+        self.error: Optional[str] = None
+        self.cancel_requested = False
+
+    def on_episode(self, info: Dict[str, Any]) -> None:
+        if self.cancel_requested:
+            raise SimulationCancelled()
+        with self.lock:
+            self.done = int(info["episode"])
+            self.reached += int(bool(info["reached"]))
+            self.detected += int(bool(info["detected"]))
+            for node in info["path"][1:]:
+                self.node_hits[node] = self.node_hits.get(node, 0) + 1
+            for src, dst in info["hops"]:
+                key = f"{src}||{dst}"
+                self.edge_hits[key] = self.edge_hits.get(key, 0) + 1
+            self.recent.append({
+                "episode": self.done,
+                "path": list(info["path"]),
+                "hops": [[src, dst] for src, dst in info["hops"]],
+                "reached": bool(info["reached"]),
+                "detected": bool(info["detected"]),
+                "steps": int(info["steps"]),
+            })
+            del self.recent[:-self.RECENT]
+
+    def snapshot(self) -> Dict[str, Any]:
+        with self.lock:
+            elapsed = (self.finished or time.monotonic()) - self.started
+            rate = self.done / elapsed if elapsed > 0 and self.done else 0.0
+            remaining = (self.total - self.done) / rate if rate > 0 and self.status == "running" else None
+            return {
+                "job_id": self.job_id,
+                "status": self.status,
+                "topology": self.payload.topology,
+                "transition_engine": self.payload.transition_engine,
+                "seed": self.payload.seed,
+                "total": self.total,
+                "done": self.done,
+                "reached": self.reached,
+                "detected": self.detected,
+                "ran_out": max(0, self.done - self.reached - self.detected),
+                "success_rate": (self.reached / self.done) if self.done else 0.0,
+                "attacks_per_second": round(rate, 1),
+                "elapsed_seconds": round(elapsed, 1),
+                "eta_seconds": round(remaining, 1) if remaining is not None else None,
+                "node_hits": dict(self.node_hits),
+                "edge_hits": dict(self.edge_hits),
+                "recent": list(self.recent),
+                "started_at": self.started_at,
+                "simulation_id": self.simulation_id,
+                "error": self.error,
+            }
+
+    def run(self) -> None:
+        try:
+            result = _execute_simulation(self.payload, progress=self.on_episode)
+            with self.lock:
+                self.simulation_id = result.get("simulation_id")
+                self.status = "done"
+        except SimulationCancelled:
+            with self.lock:
+                self.status = "cancelled"
+        except Exception as exc:  # reported to the page, which shows it
+            logging.getLogger(__name__).exception("simulation_job_failed")
+            with self.lock:
+                self.status = "failed"
+                self.error = str(exc) or exc.__class__.__name__
+        finally:
+            with self.lock:
+                self.finished = time.monotonic()
+
+
+_simulation_jobs: Dict[str, SimulationJob] = {}
+_simulation_jobs_lock = threading.Lock()
+
+
+def _current_simulation_job() -> Optional[SimulationJob]:
+    running = [job for job in _simulation_jobs.values() if job.status == "running"]
+    return running[-1] if running else None
+
+
+@app.post("/api/simulate/jobs")
+def start_simulation_job(payload: SimulationRequest) -> dict:
+    """Start a run in the background and return at once; poll GET /api/simulate/jobs/{id}.
+    One run at a time: the world model uses the CPU fully."""
+    _resolve_topology(payload.topology)
+    _require_engine(payload.transition_engine)
+    with _simulation_jobs_lock:
+        current = _current_simulation_job()
+        if current:
+            raise HTTPException(status_code=409, detail={"message": "A simulation is already running", "job_id": current.job_id})
+        # Keep the last few finished jobs for late pollers, drop the rest.
+        for old in [j for j in _simulation_jobs.values() if j.status != "running"][:-5]:
+            _simulation_jobs.pop(old.job_id, None)
+        job = SimulationJob(payload)
+        _simulation_jobs[job.job_id] = job
+    threading.Thread(target=job.run, name=job.job_id, daemon=True).start()
+    return job.snapshot()
+
+
+@app.get("/api/simulate/jobs/current")
+def current_simulation_job() -> dict:
+    """The run in progress, so a reopened page can pick it up again."""
+    job = _current_simulation_job()
+    return {"job": job.snapshot() if job else None}
+
+
+@app.get("/api/simulate/jobs/{job_id}")
+def simulation_job(job_id: str) -> dict:
+    job = _simulation_jobs.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Simulation job not found (the server may have restarted)")
+    return job.snapshot()
+
+
+@app.post("/api/simulate/jobs/{job_id}/cancel")
+def cancel_simulation_job(job_id: str) -> dict:
+    job = _simulation_jobs.get(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Simulation job not found")
+    job.cancel_requested = True
+    return job.snapshot()
+
+
+def _execute_simulation(payload: SimulationRequest, progress: Optional[Any] = None) -> dict:
     topology_path = _resolve_topology(payload.topology)
     # Attack Simulation is intentionally isolated from Reality data.  Both UI
     # modes execute the same frozen world model; live endpoint events remain
@@ -2375,6 +2534,7 @@ def simulate(payload: SimulationRequest) -> dict:
         data_source="simulation",
         telemetry_weight=payload.telemetry_weight,
         transition_engine=payload.transition_engine,
+        progress=progress,
     )
     result["requested_data_source"] = "simulation"
     result["data_source"] = "simulation"

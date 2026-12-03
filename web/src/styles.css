@@ -455,3 +455,38 @@
 .dn-arrive {
   animation: dn-arrive 1.6s ease-out;
 }
+/* the live attacker's dot crossing one link (offset-path set inline) */
+@keyframes dn-travel {
+  from {
+    offset-distance: 0%;
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  to {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+.dn-travel {
+  offset-rotate: 0deg;
+  opacity: 0;
+  animation: dn-travel 280ms linear both;
+}
+/* a live progress bar: width follows real progress smoothly */
+.dn-progress {
+  transition: width 420ms linear;
+}
+/* a soft sheen moving across a running progress bar */
+@keyframes dn-sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+.dn-sheen {
+  animation: dn-sheen 1.8s ease-in-out infinite;
+}

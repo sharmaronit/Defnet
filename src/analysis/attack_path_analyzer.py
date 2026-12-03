@@ -8,7 +8,7 @@ import json
 import random
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import List, Optional
+from typing import Callable, List, Optional
 
 import numpy as np
 
@@ -26,6 +26,7 @@ def analyze_attack_paths(
     seed: int = 42,
     transition_engine: str = "rule_based",
     agent=None,
+    progress: Optional[Callable[[dict], None]] = None,
 ) -> dict:
     """
     Run n_episodes and compute:
@@ -40,6 +41,10 @@ def analyze_attack_paths(
     transition_engine : "rule_based" | "gnn"
         Which world model supplies exploit success probabilities.
     agent : optional pre-loaded MaskablePPO (skips loading ``agent_path``).
+    progress : optional callback, called after every episode with a dict
+        (episode, total, path, hops, reached, detected, steps). It only
+        observes: results are identical with or without it. It may raise to
+        stop the run early.
 
     Returns
     -------
@@ -96,8 +101,10 @@ def analyze_attack_paths(
     successes = 0
     detections = 0
 
-    for ep_seed in episode_seeds:
+    for ep_index, ep_seed in enumerate(episode_seeds):
         g = graph.deep_copy()
+        hops: List[tuple] = []
+        reached = False
         sim = AttackSimulator(
             g,
             max_steps=max_steps,
@@ -137,15 +144,31 @@ def analyze_attack_paths(
                 for prev_node in sorted(before):
                     if g.G.has_edge(prev_node, new_node):
                         edge_counter[(prev_node, new_node)] += 1
+                if progress is not None:
+                    # For the live view: the most recently taken node that links here.
+                    src = next((p for p in reversed(path) if g.G.has_edge(p, new_node)), None)
+                    if src is not None:
+                        hops.append((src, new_node))
                 node_counter[new_node] += 1
                 path.append(new_node)
 
             if any(g.get_node(n).is_critical_asset for n in newly):
                 successes += 1
+                reached = True
                 done = True
             step += 1
 
         detections += int(sim.detected)
+        if progress is not None:
+            progress({
+                "episode": ep_index + 1,
+                "total": n_episodes,
+                "path": list(path),
+                "hops": hops,
+                "reached": reached,
+                "detected": bool(sim.detected),
+                "steps": step,
+            })
         path_key = " → ".join(path)
         path_counter[path_key] += 1
         if any(g.get_node(n).is_critical_asset for n in path):

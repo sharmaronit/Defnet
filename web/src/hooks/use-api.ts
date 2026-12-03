@@ -277,6 +277,47 @@ export function useSimulation() {
   });
 }
 
+/**
+ * Live world-model run. Polls a few times a second while it runs; when it ends,
+ * the saved runs and status are refreshed so the finished run appears.
+ */
+export function useSimulationJob(jobId: string | null) {
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: ["simulation-job", jobId],
+    queryFn: async () => {
+      const job = await api.fetchSimulationJob(jobId!);
+      if (job.status !== "running") {
+        queryClient.invalidateQueries({ queryKey: ["saved-simulations"] });
+        queryClient.invalidateQueries({ queryKey: ["status"] });
+      }
+      return job;
+    },
+    enabled: !!jobId,
+    refetchInterval: (query) => (query.state.data?.status === "running" || !query.state.data ? 400 : false),
+    refetchIntervalInBackground: true,
+    retry: 2,
+  });
+}
+
+/** A run already in progress (for example started before this page was opened). */
+export function useCurrentSimulationJob() {
+  return useQuery({
+    queryKey: ["simulation-job-current"],
+    queryFn: api.fetchCurrentSimulationJob,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
+export function useStartSimulationJob() {
+  return useMutation({ mutationFn: api.startSimulationJob });
+}
+
+export function useCancelSimulationJob() {
+  return useMutation({ mutationFn: (jobId: string) => api.cancelSimulationJob(jobId) });
+}
+
 export function useSavedSimulations() {
   return useQuery({
     queryKey: ["saved-simulations"],

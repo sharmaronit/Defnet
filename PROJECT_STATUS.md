@@ -62,7 +62,9 @@ Website pages: Overview, Topology (digital twin), Simulation (attack replay), Ex
 - The office PC's own agent intentionally talks to `http://127.0.0.1:8010`. The laptop installer in `dist/` points at the Tailscale address.
 - **Per-laptop keys** (2026-12-04): backend tests (`tests/test_endpoint_keys_api.py`), TypeScript check and production build pass. Checked live against the running server: code created, setup-style enroll, own key accepted, other laptop's commands refused (403), `DefendNetSetup.exe /check` exit 0, revoke, then 401 and `/check` exit 3, office PC unaffected; the test laptop was removed afterwards. The **Add laptop** dialog and **Revoke key** button have not been clicked in a browser yet, and no real install has used a code yet.
 - `tools\agent\dist\DefendNetSetup.exe` is now the keyless enrollment build. The office PC's own agent still uses the shared key (that keeps working).
-- All Python tests pass (49): `.runtime-python310\python.exe -m unittest discover -s tests -t .`
+- **Live attack runs** (2026-12-04): "Run simulation" on Attack replay now starts a background job (`POST /api/simulate/jobs`, poll `GET /api/simulate/jobs/{id}`, `/current`, `/cancel`). The analyzer reports after every simulated attack (results are identical with or without it; tested). The page shows a real progress bar with speed, time left and Stop; one sampled attacker every second or so moving link by link on the map, with link heat and chokepoint rings growing live; ticking outcome counters and success rate; a feed of the latest attacks. It picks up a run already in progress when the page opens. One run at a time (409). About 15 to 25 attacks per second on this PC. Checked with screenshots of a real run; not yet watched by the user.
+- `run.ps1`'s uvicorn `--reload` watcher process had used about 16,000 CPU-seconds after two days running; worth checking what it watches if the PC feels slow.
+- All Python tests pass (52): `.runtime-python310\python.exe -m unittest discover -s tests -t .`
 
 **Not verified yet:**
 - A real second laptop over Tailscale (install, events, report, quarantine and restore).

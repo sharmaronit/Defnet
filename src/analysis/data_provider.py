@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from enum import Enum
 import logging
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 from src.analysis.attack_path_analyzer import analyze_attack_paths
 from src.integrations.telemetry_client import TelemetryClient
@@ -62,14 +62,14 @@ class BaseDataProvider:
     def __init__(self, context: ProviderContext):
         self.context = context
 
-    def run_attack_analysis(self, n_episodes: int, seed: int) -> Dict[str, Any]:
+    def run_attack_analysis(self, n_episodes: int, seed: int, progress: Optional[Callable[[dict], None]] = None) -> Dict[str, Any]:
         raise NotImplementedError
 
 
 class SimulationProvider(BaseDataProvider):
     source = DataSource.SIMULATION
 
-    def run_attack_analysis(self, n_episodes: int, seed: int) -> Dict[str, Any]:
+    def run_attack_analysis(self, n_episodes: int, seed: int, progress: Optional[Callable[[dict], None]] = None) -> Dict[str, Any]:
         result = analyze_attack_paths(
             topology_path=str(self.context.project_root / self.context.topology_path),
             cve_path=str(self.context.project_root / self.context.cve_path),
@@ -77,6 +77,7 @@ class SimulationProvider(BaseDataProvider):
             n_episodes=n_episodes,
             seed=seed,
             transition_engine=self.context.transition_engine,
+            progress=progress,
         )
         eval_runs = int(result.get("evaluation_runs") or result.get("n_episodes") or n_episodes)
         success_runs = int(result.get("successful_runs") or round(float(result.get("success_rate", 0.0)) * eval_runs))
@@ -93,7 +94,7 @@ class SimulationProvider(BaseDataProvider):
 class TelemetryProvider(BaseDataProvider):
     source = DataSource.TELEMETRY
 
-    def run_attack_analysis(self, n_episodes: int, seed: int) -> Dict[str, Any]:
+    def run_attack_analysis(self, n_episodes: int, seed: int, progress: Optional[Callable[[dict], None]] = None) -> Dict[str, Any]:
         client = TelemetryClient(self.context.project_root)
         try:
             telemetry_result = client.fetch_attack_analysis(
@@ -120,7 +121,7 @@ class TelemetryProvider(BaseDataProvider):
                     "reason": str(exc),
                 },
             )
-            sim = SimulationProvider(self.context).run_attack_analysis(n_episodes=n_episodes, seed=seed)
+            sim = SimulationProvider(self.context).run_attack_analysis(n_episodes=n_episodes, seed=seed, progress=progress)
             sim["requested_data_source"] = self.source.value
             sim["data_source"] = DataSource.SIMULATION.value
             sim["data_source_note"] = f"telemetry_unavailable_fallback:{exc}"
@@ -134,8 +135,8 @@ class HybridProvider(BaseDataProvider):
         super().__init__(context)
         self.telemetry_weight = max(0.0, min(1.0, telemetry_weight))
 
-    def run_attack_analysis(self, n_episodes: int, seed: int) -> Dict[str, Any]:
-        sim = SimulationProvider(self.context).run_attack_analysis(n_episodes=n_episodes, seed=seed)
+    def run_attack_analysis(self, n_episodes: int, seed: int, progress: Optional[Callable[[dict], None]] = None) -> Dict[str, Any]:
+        sim = SimulationProvider(self.context).run_attack_analysis(n_episodes=n_episodes, seed=seed, progress=progress)
         client = TelemetryClient(self.context.project_root)
 
         telemetry_success_rate: Optional[float] = None

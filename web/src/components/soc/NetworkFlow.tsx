@@ -64,6 +64,9 @@ export function severityOf(cvss: number | undefined | null) {
   return [...SEVERITY].reverse().find((sv) => v >= sv.min) ?? SEVERITY[1];
 }
 
+/** How long the live attacker takes to cross one link. */
+export const LIVE_HOP_MS = 280;
+
 const COL_W = 210;
 const CARD_W = 168;
 const CARD_H = 50;
@@ -201,6 +204,7 @@ export function NetworkFlow({
   severity = false,
   highlight,
   nodeTraffic,
+  liveAttack,
 }: {
   nodes: FlowNode[];
   edges: FlowEdge[];
@@ -221,6 +225,12 @@ export function NetworkFlow({
   highlight?: Set<string> | null | undefined;
   /** Share of attacks passing each node; internal nodes get an amber chokepoint ring. */
   nodeTraffic?: Record<string, number> | undefined;
+  /**
+   * One simulated attacker, drawn move by move while a run is in progress: each
+   * link it crossed is drawn in turn with a dot travelling along it, and each
+   * machine lights up when taken. A new `id` restarts the animation.
+   */
+  liveAttack?: { id: string | number; hops: [string, string][]; reached: boolean } | null | undefined;
 }) {
   const [hover, setHover] = useState<string | null>(null);
   const { placed, columns, width, height, lastCol, hasJewels } = useMemo(
@@ -253,6 +263,14 @@ export function NetworkFlow({
   const drawn = edges
     .map((e) => ({ e, a: placed.get(e.source), b: placed.get(e.target) }))
     .filter((d): d is { e: FlowEdge; a: Placed; b: Placed } => !!d.a && !!d.b);
+
+  // Live attacker: when (in ms from the start of its animation) each machine falls.
+  const liveHops = (liveAttack?.hops ?? []).filter(([s, t]) => placed.has(s) && placed.has(t));
+  const liveTaken = new Map<string, number>();
+  liveHops.forEach(([s, t], i) => {
+    if (!liveTaken.has(s)) liveTaken.set(s, 0);
+    if (!liveTaken.has(t)) liveTaken.set(t, (i + 1) * LIVE_HOP_MS);
+  });
 
   return (
     <div className="w-full overflow-x-auto">
@@ -358,6 +376,37 @@ export function NetworkFlow({
             );
           })}
 
+        {liveHops.length > 0 && (
+          <g key={`live-${liveAttack!.id}`} aria-hidden="true">
+            {liveHops.map(([s, t], i) => {
+              const d = edgePath(placed.get(s)!, placed.get(t)!);
+              const timing = { animationDelay: `${i * LIVE_HOP_MS}ms`, animationDuration: `${LIVE_HOP_MS}ms` };
+              return (
+                <g key={`${s}-${t}-${i}`}>
+                  <path
+                    d={d}
+                    pathLength={1}
+                    className="dn-draw"
+                    style={timing}
+                    fill="none"
+                    stroke="var(--chart-2)"
+                    strokeWidth={3}
+                    strokeLinecap="round"
+                  />
+                  <circle
+                    r={5}
+                    className="dn-travel"
+                    style={{ ...timing, offsetPath: `path("${d}")` }}
+                    fill="var(--chart-2)"
+                    stroke="var(--card)"
+                    strokeWidth={2}
+                  />
+                </g>
+              );
+            })}
+          </g>
+        )}
+
         {[...placed.values()].map((n) => {
           const step = shownRoute.indexOf(n.node_id) + 1;
           const onRoute = step > 0;
@@ -433,6 +482,21 @@ export function NetworkFlow({
                   }
                   strokeWidth={isSel || onRoute ? 2 : n.is_critical_asset ? 1.5 : 1}
                 />
+                {liveTaken.has(n.node_id) && (
+                  <rect
+                    key={`taken-${liveAttack!.id}`}
+                    className="dn-fade"
+                    style={{ animationDelay: `${liveTaken.get(n.node_id)}ms`, animationDuration: "220ms" }}
+                    x={-3}
+                    y={-3}
+                    width={CARD_W + 6}
+                    height={CARD_H + 6}
+                    rx={11}
+                    fill="color-mix(in oklab, var(--chart-2) 10%, transparent)"
+                    stroke="var(--chart-2)"
+                    strokeWidth={n.is_critical_asset && liveAttack!.reached ? 3 : 2}
+                  />
+                )}
                 {/* icon tile */}
                 <rect
                   x={8}
