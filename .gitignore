@@ -24,6 +24,10 @@ var/
 .env
 .defendnet-secrets.cmd
 tools/endpoint_heartbeat/dist/
+tools/sysmon/dist/
+tools/agent/dist/
+tools/agent/obj/
+.defendnet-server-url
 .venv
 venv/
 ENV/

@@ -17,6 +17,7 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $baseUrl = $ApiUrl.TrimEnd('/')
 $headers = @{ Authorization = "Bearer $ApiKey" }
 $directory = Split-Path -Parent $BookmarkPath

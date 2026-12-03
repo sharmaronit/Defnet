@@ -1,8 +1,15 @@
-"""Build double-click endpoint heartbeat bundles for a local DefNet demo."""
+"""Build double-click endpoint heartbeat bundles.
+
+The server URL is baked into every bundle. Use a name that works from any
+network (the office PC's Tailscale address, https://<pc>.<tailnet>.ts.net),
+not a LAN IP that changes with the Wi-Fi. Laptop bundles carry no endpoint ID:
+each laptop reports under its own computer name, so one bundle serves many.
+"""
 
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import re
 import shutil
 import zipfile
@@ -37,7 +44,8 @@ def add_zip_file(archive: zipfile.ZipFile, source: Path, archive_name: str, exec
         archive.writestr(info, handle.read())
 
 
-def build_windows(server_url: str, ingest_key: str, endpoint_id: str) -> Path:
+def build_windows(server_url: str, ingest_key: str, endpoint_id: str = "") -> Path:
+    id_arg = f' -EndpointId "{endpoint_id}"' if endpoint_id else ""
     bundle_dir = OUTPUT_ROOT / "DefendNet-Windows-Connect"
     bundle_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(SCRIPT_DIR / "windows_heartbeat_agent.ps1", bundle_dir)
@@ -46,7 +54,7 @@ def build_windows(server_url: str, ingest_key: str, endpoint_id: str) -> Path:
         "@echo off\r\n"
         "title DefendNet Windows Laptop Connection\r\n"
         "echo Connecting this laptop to DefendNet...\r\n"
-        f'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0windows_heartbeat_agent.ps1" -ApiUrl "{server_url}" -ApiKey "{ingest_key}" -EndpointId "{endpoint_id}"\r\n'
+        f'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0windows_heartbeat_agent.ps1" -ApiUrl "{server_url}" -ApiKey "{ingest_key}"{id_arg}\r\n'
         "echo.\r\n"
         "echo The DefendNet connection stopped.\r\n"
         "pause\r\n",
@@ -131,7 +139,7 @@ def build_judges_virus_demo(server_url: str, ingest_key: str) -> Path:
     return zip_path
 
 
-def build_macos(server_url: str, ingest_key: str, endpoint_id: str) -> Path:
+def build_macos(server_url: str, ingest_key: str, endpoint_id: str = "") -> Path:
     bundle_dir = OUTPUT_ROOT / "DefendNet-Mac-Connect"
     bundle_dir.mkdir(parents=True, exist_ok=True)
     agent = bundle_dir / "macos_heartbeat_agent.sh"
@@ -142,8 +150,8 @@ def build_macos(server_url: str, ingest_key: str, endpoint_id: str) -> Path:
         'SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"\n'
         f"export DEFENDNET_API_URL='{server_url}'\n"
         f"export DEFENDNET_INGEST_API_KEY='{ingest_key}'\n"
-        f"export DEFENDNET_ENDPOINT_ID='{endpoint_id}'\n"
-        'exec /bin/zsh "$SCRIPT_DIR/macos_heartbeat_agent.sh"\n',
+        + (f"export DEFENDNET_ENDPOINT_ID='{endpoint_id}'\n" if endpoint_id else "")
+        + 'exec /bin/zsh "$SCRIPT_DIR/macos_heartbeat_agent.sh"\n',
         encoding="utf-8",
         newline="\n",
     )
@@ -180,21 +188,48 @@ def build_macos_demo(server_url: str, ingest_key: str) -> Path:
     return zip_path
 
 
+def check_server_url(url: str) -> str:
+    """Return the URL without a trailing slash; warn when it will not travel."""
+    url = url.strip().rstrip("/")
+    scheme, _, rest = url.partition("://")
+    if scheme not in ("http", "https") or not rest:
+        raise SystemExit(f"--server-url must start with http:// or https:// (got {url!r})")
+    host = rest.split("/")[0].rsplit(":", 1)[0].strip("[]")
+    try:
+        ipaddress.ip_address(host)
+        print(
+            f"WARNING: {host} is an IP address. These bundles only work on that network and break "
+            "when the address changes. For laptops on other networks use the office PC's Tailscale "
+            "name (tools/tailscale/setup_office_server.ps1)."
+        )
+    except ValueError:
+        pass
+    if scheme == "http":
+        print("WARNING: plain http sends the telemetry key unencrypted. Use https outside a test LAN.")
+    return url
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--server-url", default="http://192.168.1.12:8010")
-    parser.add_argument("--windows-name", default="windows-laptop-demo")
-    parser.add_argument("--mac-name", default="macbook-demo")
+    parser.add_argument(
+        "--server-url",
+        required=True,
+        help="Address every laptop uses, e.g. https://office-pc.your-tailnet.ts.net",
+    )
+    parser.add_argument("--windows-name", default="", help="Fixed endpoint ID (default: each laptop's computer name)")
+    parser.add_argument("--mac-name", default="", help="Fixed endpoint ID (default: each Mac's network name)")
     parser.add_argument("--server-name", default="defendnet-server-laptop")
     args = parser.parse_args()
 
+    server_url = check_server_url(args.server_url)
     OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
     ingest_key = read_ingest_key()
-    windows_zip = build_windows(args.server_url.rstrip("/"), ingest_key, args.windows_name)
-    mac_zip = build_macos(args.server_url.rstrip("/"), ingest_key, args.mac_name)
+    windows_zip = build_windows(server_url, ingest_key, args.windows_name)
+    mac_zip = build_macos(server_url, ingest_key, args.mac_name)
     server_zip = build_server(ingest_key, args.server_name)
-    judges_zip = build_judges_virus_demo(args.server_url.rstrip("/"), ingest_key)
-    mac_demo_zip = build_macos_demo(args.server_url.rstrip("/"), ingest_key)
+    judges_zip = build_judges_virus_demo(server_url, ingest_key)
+    mac_demo_zip = build_macos_demo(server_url, ingest_key)
+    print(f"Server URL in the bundles: {server_url}")
     print(f"Created {mac_demo_zip}")
     print(f"Created {windows_zip}")
     print(f"Created {mac_zip}")

@@ -6,7 +6,7 @@ set -u
 
 API_URL="${DEFENDNET_API_URL:-}"
 if [[ -z "$API_URL" ]]; then
-  read -r "API_URL?DefendNet server URL (for example http://192.168.137.1:8010): "
+  read -r "API_URL?DefendNet server URL (for example https://office-pc.your-tailnet.ts.net): "
 fi
 API_URL="${API_URL//$'\r'/}"
 if [[ "$API_URL" != http://* && "$API_URL" != https://* ]]; then
@@ -16,7 +16,12 @@ fi
 # Always prompt for the key. This intentionally ignores a previously exported
 # DEFENDNET_INGEST_API_KEY so an old value cannot silently cause HTTP 401.
 API_KEY=""
-ENDPOINT_ID="${DEFENDNET_ENDPOINT_ID:-macbook-demo}"
+ENDPOINT_ID="${DEFENDNET_ENDPOINT_ID:-}"
+if [[ -z "$ENDPOINT_ID" ]]; then
+  ENDPOINT_ID="$(/usr/sbin/scutil --get LocalHostName 2>/dev/null || /bin/hostname -s)"
+  ENDPOINT_ID="$(print -rn -- "${ENDPOINT_ID:l}" | /usr/bin/tr -c 'a-z0-9_.-' '-')"
+  [[ -n "$ENDPOINT_ID" ]] || ENDPOINT_ID="macbook"
+fi
 TOPOLOGY="${DEFENDNET_TOPOLOGY:-enterprise_20n}"
 POLL_SECONDS="${DEFENDNET_POLL_SECONDS:-5}"
 
@@ -45,7 +50,7 @@ MACOS_VERSION="$(/usr/bin/sw_vers -productVersion 2>/dev/null || print unknown)"
 print "Checking DefendNet at $API_URL ..."
 if ! /usr/bin/curl --fail --silent --show-error --connect-timeout 5 --max-time 10 \
   "$API_URL/api/health" >/dev/null; then
-  print -u2 "ERROR: The Mac cannot reach $API_URL. Check Wi-Fi, server IP, port 8010, and firewall."
+  print -u2 "ERROR: The Mac cannot reach $API_URL. Check that Tailscale is connected (or the Wi-Fi, for a LAN demo) and that the URL is right."
   exit 2
 fi
 

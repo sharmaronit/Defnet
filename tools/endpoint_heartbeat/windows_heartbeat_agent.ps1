@@ -13,9 +13,10 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$ApiKey,
 
-    [Parameter(Mandatory = $true)]
-    [ValidatePattern('^[A-Za-z0-9_.-]+$')]
-    [string]$EndpointId,
+    # Leave empty to use this computer's name, so one bundle can be shared by
+    # many laptops without them overwriting each other on the dashboard.
+    [ValidatePattern('^[A-Za-z0-9_.-]*$')]
+    [string]$EndpointId = '',
 
     [string]$Topology = 'enterprise_20n',
     [ValidateRange(2, 60)]
@@ -23,6 +24,13 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
+# Windows PowerShell 5.1 can default to TLS 1.0, which HTTPS servers
+# (Tailscale, Cloudflare) refuse.
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+if ([string]::IsNullOrWhiteSpace($EndpointId)) {
+    $EndpointId = ($env:COMPUTERNAME.ToLowerInvariant() -replace '[^a-z0-9_.-]', '-').Trim('-')
+    if (-not $EndpointId) { $EndpointId = 'windows-laptop' }
+}
 $endpointUrl = "$($ApiUrl.TrimEnd('/'))/api/endpoints/heartbeat"
 $ipAddress = (
     Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |

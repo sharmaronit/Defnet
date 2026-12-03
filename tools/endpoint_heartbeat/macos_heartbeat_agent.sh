@@ -18,8 +18,14 @@ TOPOLOGY="${DEFENDNET_TOPOLOGY:-enterprise_20n}"
 POLL_SECONDS="${DEFENDNET_POLL_SECONDS:-5}"
 EMIT_SIMULATED="${DEFENDNET_EMIT_SIMULATED_DETECTION:-0}"
 
-if [[ -z "$API_URL" || -z "$API_KEY" || -z "$ENDPOINT_ID" ]]; then
-  print "Set DEFENDNET_API_URL, DEFENDNET_INGEST_API_KEY, and DEFENDNET_ENDPOINT_ID before starting this agent."
+if [[ -z "$ENDPOINT_ID" ]]; then
+  # One ID per Mac, from its network name, so a shared bundle never collides.
+  ENDPOINT_ID="$(/usr/sbin/scutil --get LocalHostName 2>/dev/null || /bin/hostname -s)"
+  ENDPOINT_ID="$(print -rn -- "${ENDPOINT_ID:l}" | /usr/bin/tr -c 'a-z0-9_.-' '-')"
+  [[ -n "$ENDPOINT_ID" ]] || ENDPOINT_ID="macbook"
+fi
+if [[ -z "$API_URL" || -z "$API_KEY" ]]; then
+  print "Set DEFENDNET_API_URL and DEFENDNET_INGEST_API_KEY before starting this agent."
   exit 1
 fi
 if [[ "$ENDPOINT_ID" == *[^A-Za-z0-9_.-]* ]]; then
