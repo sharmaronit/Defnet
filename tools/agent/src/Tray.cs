@@ -1,16 +1,18 @@
-// DefendNet tray app: what the laptop user sees.
+// DefendNet laptop app: what the laptop user sees.
 //
-// Lives in the notification area, shows whether the laptop is protected,
-// offline or quarantined, raises a notification when that changes, and lets
-// the user check the connection or report a problem to the security team.
+// A tray icon plus a window styled like the DefendNet website: black,
+// collapsible icon sidebar, white (or dark) cards, IBM Plex Sans, colour only
+// for status and charts. Pages: Status, Activity, Report a problem,
+// My reports, About. Follows the Windows light/dark setting.
+//
 // It talks to the agent service over the local pipe \\.\pipe\DefendNetAgent
 // and never sees the telemetry key.
 //
 //   DefendNetTray.exe          start in the tray (run at sign-in)
 //   DefendNetTray.exe --show   start and open the window
 //
-// Compiled together with Agent.cs (for Json and StatusPipe.PipeName).
-// C# 5 only.
+// Compiled together with Agent.cs (Json, StatusPipe.PipeName), with the IBM
+// Plex Sans TTF files embedded as resources. C# 5 only.
 
 using System;
 using System.Collections;
@@ -21,53 +23,474 @@ using System.Drawing.Text;
 using System.Globalization;
 using System.IO;
 using System.IO.Pipes;
+using System.Linq;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using DefendNet.Agent;
+using Microsoft.Win32;
 
 namespace DefendNet.Tray
 {
     public enum Health { Unknown, Protected, Degraded, Offline, Quarantined, AgentStopped }
 
-    /// <summary>Monochrome UI; colour only marks status, matching the dashboard.</summary>
+    // ------------------------------------------------------------------ theme
+
+    /// <summary>The website's design tokens (web/src/styles.css), light and dark.</summary>
+    public class Palette
+    {
+        public bool Dark;
+        public Color Bg, Card, Fg, MutedFg, Muted, Border, Nav, NavFg, NavMuted, NavActive, NavAccent;
+        public Color C1, C2, C3, C4, Primary, PrimaryFg, PrimaryHover;
+
+        static Color Hex(string h) { return ColorTranslator.FromHtml(h); }
+
+        public static Palette Light()
+        {
+            Palette p = new Palette();
+            p.Bg = Hex("#fafafa"); p.Card = Hex("#ffffff"); p.Fg = Hex("#0a0a0a"); p.MutedFg = Hex("#525252");
+            p.Muted = Hex("#f0f0f0"); p.Border = Hex("#e5e5e5");
+            p.Nav = Hex("#0a0a0a"); p.NavFg = Hex("#a3a3a3"); p.NavMuted = Hex("#737373"); p.NavActive = Hex("#262626"); p.NavAccent = Color.White;
+            p.C1 = Hex("#4f46e5"); p.C2 = Hex("#e11d48"); p.C3 = Hex("#0d9488"); p.C4 = Hex("#d97706");
+            p.Primary = Hex("#0a0a0a"); p.PrimaryFg = Color.White; p.PrimaryHover = Hex("#262626");
+            return p;
+        }
+
+        public static Palette DarkTheme()
+        {
+            Palette p = new Palette();
+            p.Dark = true;
+            p.Bg = Hex("#0a0a0a"); p.Card = Hex("#141414"); p.Fg = Hex("#fafafa"); p.MutedFg = Hex("#a3a3a3");
+            p.Muted = Hex("#1f1f1f"); p.Border = Hex("#262626");
+            p.Nav = Hex("#000000"); p.NavFg = Hex("#a3a3a3"); p.NavMuted = Hex("#737373"); p.NavActive = Hex("#1f1f1f"); p.NavAccent = Color.White;
+            p.C1 = Hex("#6f78ee"); p.C2 = Hex("#ee4d68"); p.C3 = Hex("#0f9e8e"); p.C4 = Hex("#d98a0a");
+            p.Primary = Hex("#fafafa"); p.PrimaryFg = Hex("#0a0a0a"); p.PrimaryHover = Hex("#e5e5e5");
+            return p;
+        }
+    }
+
     public static class Theme
     {
-        public static readonly Color Ink = Color.FromArgb(10, 10, 10);
-        public static readonly Color Muted = Color.FromArgb(110, 110, 110);
-        public static readonly Color Line = Color.FromArgb(229, 229, 229);
-        public static readonly Color Surface = Color.FromArgb(250, 250, 250);
-        public static readonly Color Ok = Color.FromArgb(13, 148, 136);
-        public static readonly Color Warn = Color.FromArgb(217, 119, 6);
-        public static readonly Color Alert = Color.FromArgb(225, 29, 72);
-        public static readonly Color Idle = Color.FromArgb(160, 160, 160);
+        public static Palette P = Palette.Light();
+        public static float Scale = 1f;
+        public static event EventHandler Changed;
 
-        public static Font Ui(float size, FontStyle style = FontStyle.Regular)
+        public static int Px(float v) { return (int)Math.Round(v * Scale); }
+
+        public static void Init()
         {
-            return new Font("Segoe UI", size, style, GraphicsUnit.Point);
+            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) Scale = g.DpiX / 96f;
+            Apply();
+            SystemEvents.UserPreferenceChanged += delegate(object s, UserPreferenceChangedEventArgs e)
+            {
+                if (e.Category == UserPreferenceCategory.General || e.Category == UserPreferenceCategory.VisualStyle) Apply();
+            };
+        }
+
+        static bool WindowsUsesDark()
+        {
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                {
+                    object v = k == null ? null : k.GetValue("AppsUseLightTheme");
+                    return v is int && (int)v == 0;
+                }
+            }
+            catch (Exception) { return false; }
+        }
+
+        static void Apply()
+        {
+            bool dark = WindowsUsesDark();
+            if (dark == P.Dark && Changed != null) return;
+            P = dark ? Palette.DarkTheme() : Palette.Light();
+            if (Changed != null) Changed(null, EventArgs.Empty);
         }
 
         public static Color Of(Health h)
         {
             switch (h)
             {
-                case Health.Protected: return Ok;
+                case Health.Protected: return P.C3;
                 case Health.Degraded:
-                case Health.Offline: return Warn;
+                case Health.Offline: return P.C4;
                 case Health.Quarantined:
-                case Health.AgentStopped: return Alert;
-                default: return Idle;
+                case Health.AgentStopped: return P.C2;
+                default: return P.NavMuted;
             }
         }
 
         public static Color OfKind(string kind)
         {
-            if (kind == "alert") return Alert;
-            if (kind == "warn") return Warn;
-            return Ok;
+            if (kind == "alert") return P.C2;
+            if (kind == "warn") return P.C4;
+            return P.C3;
+        }
+
+        public static Color Fade(Color c, int alpha) { return Color.FromArgb(alpha, c); }
+
+        [DllImport("dwmapi.dll")]
+        static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+        static extern int SetWindowTheme(IntPtr hwnd, string app, string idList);
+
+        /// <summary>Dark scrollbars in dark mode (the same theme File Explorer uses).</summary>
+        public static void Scrollbars(Control c)
+        {
+            if (!c.IsHandleCreated) return;
+            try { SetWindowTheme(c.Handle, P.Dark ? "DarkMode_Explorer" : "Explorer", null); } catch (Exception) { }
+        }
+
+        /// <summary>Dark title bar on Windows 10 2004+ / 11 when the theme is dark.</summary>
+        public static void TitleBar(Form f)
+        {
+            if (!f.IsHandleCreated) return;
+            int on = P.Dark ? 1 : 0;
+            try { DwmSetWindowAttribute(f.Handle, 20, ref on, 4); } catch (Exception) { }
         }
     }
+
+    /// <summary>IBM Plex Sans (same files as the website), embedded in this exe.</summary>
+    public static class Typeface
+    {
+        static readonly PrivateFontCollection Collection = new PrivateFontCollection();
+        static readonly Dictionary<int, FontFamily> Families = new Dictionary<int, FontFamily>();
+        static readonly Dictionary<string, Font> Cache = new Dictionary<string, Font>();
+
+        [DllImport("gdi32.dll")]
+        static extern IntPtr AddFontMemResourceEx(IntPtr font, uint size, IntPtr reserved, ref uint count);
+
+        public static void Load()
+        {
+            foreach (int weight in new[] { 400, 500, 600 })
+            {
+                try
+                {
+                    using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("IBMPlexSans-" + weight + ".ttf"))
+                    {
+                        if (s == null) continue;
+                        byte[] data;
+                        using (MemoryStream ms = new MemoryStream()) { s.CopyTo(ms); data = ms.ToArray(); }
+                        IntPtr mem = Marshal.AllocCoTaskMem(data.Length); // kept for the life of the app
+                        Marshal.Copy(data, 0, mem, data.Length);
+                        Collection.AddMemoryFont(mem, data.Length);
+                        uint count = 0;
+                        AddFontMemResourceEx(mem, (uint)data.Length, IntPtr.Zero, ref count); // for GDI (text boxes)
+                    }
+                }
+                catch (Exception) { }
+            }
+            foreach (FontFamily f in Collection.Families)
+            {
+                if (f.Name.EndsWith("SemiBold")) Families[600] = f;
+                else if (f.Name.EndsWith("Medium")) Families[500] = f;
+                else if (f.Name == "IBM Plex Sans") Families[400] = f;
+            }
+        }
+
+        public static Font Get(float points, int weight)
+        {
+            string key = points.ToString(CultureInfo.InvariantCulture) + "/" + weight;
+            Font font;
+            if (Cache.TryGetValue(key, out font)) return font;
+            FontFamily family;
+            font = Families.TryGetValue(weight, out family)
+                ? new Font(family, points, FontStyle.Regular, GraphicsUnit.Point)
+                : new Font("Segoe UI", points, weight >= 600 ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Point);
+            Cache[key] = font;
+            return font;
+        }
+    }
+
+    // ------------------------------------------------------------- drawing
+
+    public static class Ui
+    {
+        static readonly Graphics Measurer = Graphics.FromImage(new Bitmap(1, 1));
+
+        public static void Prep(Graphics g)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        }
+
+        public static GraphicsPath Round(RectangleF r, float radius)
+        {
+            GraphicsPath p = new GraphicsPath();
+            float d = Math.Min(radius * 2, Math.Min(r.Width, r.Height));
+            if (d <= 0.5f) { p.AddRectangle(r); return p; }
+            p.AddArc(r.X, r.Y, d, d, 180, 90);
+            p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+
+        static StringFormat Format(bool wrap, StringAlignment h, StringAlignment v)
+        {
+            StringFormat f = new StringFormat(StringFormat.GenericTypographic);
+            f.Alignment = h;
+            f.LineAlignment = v;
+            f.Trimming = StringTrimming.EllipsisCharacter;
+            f.FormatFlags = (wrap ? 0 : StringFormatFlags.NoWrap) | StringFormatFlags.MeasureTrailingSpaces;
+            return f;
+        }
+
+        public static void Text(Graphics g, string text, Font font, Color color, RectangleF r)
+        {
+            Text(g, text, font, color, r, false, StringAlignment.Near, StringAlignment.Center);
+        }
+
+        public static void Text(Graphics g, string text, Font font, Color color, RectangleF r, bool wrap, StringAlignment h, StringAlignment v)
+        {
+            using (SolidBrush b = new SolidBrush(color))
+            using (StringFormat f = Format(wrap, h, v))
+                g.DrawString(text ?? "", font, b, r, f);
+        }
+
+        public static SizeF Measure(string text, Font font, float width)
+        {
+            using (StringFormat f = Format(true, StringAlignment.Near, StringAlignment.Near))
+                return Measurer.MeasureString(text ?? "", font, new SizeF(width, 10000), f);
+        }
+
+        public static float Width(string text, Font font)
+        {
+            using (StringFormat f = Format(false, StringAlignment.Near, StringAlignment.Near))
+                return Measurer.MeasureString(text ?? "", font, new SizeF(10000, 1000), f).Width;
+        }
+
+        public static void Card(Graphics g, RectangleF r, Color border)
+        {
+            Palette p = Theme.P;
+            if (!p.Dark)
+            {
+                using (GraphicsPath shadow = Round(new RectangleF(r.X, r.Y + 1, r.Width, r.Height), Theme.Px(10)))
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(10, 0, 0, 0))) g.FillPath(b, shadow);
+            }
+            using (GraphicsPath path = Round(r, Theme.Px(10)))
+            {
+                using (SolidBrush b = new SolidBrush(p.Card)) g.FillPath(b, path);
+                using (Pen pen = new Pen(border, Math.Max(1f, Theme.Scale))) g.DrawPath(pen, path);
+            }
+        }
+
+        public static void Dot(Graphics g, Color c, float cx, float cy, float size)
+        {
+            using (SolidBrush b = new SolidBrush(c)) g.FillEllipse(b, cx - size / 2, cy - size / 2, size, size);
+        }
+
+        public static void Sparkline(Graphics g, IList<int> values, RectangleF r, Color color)
+        {
+            if (values == null || values.Count < 2) return;
+            int max = Math.Max(1, values.Max());
+            PointF[] pts = new PointF[values.Count];
+            for (int i = 0; i < values.Count; i++)
+                pts[i] = new PointF(r.X + r.Width * i / (values.Count - 1), r.Bottom - r.Height * values[i] / max);
+            using (GraphicsPath area = new GraphicsPath())
+            {
+                area.AddLines(pts);
+                area.AddLine(pts[pts.Length - 1], new PointF(r.Right, r.Bottom));
+                area.AddLine(new PointF(r.Right, r.Bottom), new PointF(r.X, r.Bottom));
+                area.CloseFigure();
+                using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(r.X, r.Y - 1, r.Width, r.Height + 2),
+                           Color.FromArgb(60, color), Color.FromArgb(0, color), LinearGradientMode.Vertical))
+                    g.FillPath(b, area);
+            }
+            using (Pen pen = new Pen(color, 1.6f * Theme.Scale))
+            {
+                pen.LineJoin = LineJoin.Round;
+                g.DrawLines(pen, pts);
+            }
+            Dot(g, color, pts[pts.Length - 1].X, pts[pts.Length - 1].Y, 5 * Theme.Scale);
+        }
+    }
+
+    /// <summary>Monochrome line icons in a 24-unit grid, after the website's lucide icons.</summary>
+    public static class Glyph
+    {
+        public static void Draw(Graphics g, string name, RectangleF r, Color color)
+        {
+            GraphicsState saved = g.Save();
+            g.TranslateTransform(r.X, r.Y);
+            g.ScaleTransform(r.Width / 24f, r.Height / 24f);
+            using (Pen pen = new Pen(color, 1.9f))
+            using (SolidBrush fill = new SolidBrush(color))
+            {
+                pen.StartCap = pen.EndCap = LineCap.Round;
+                pen.LineJoin = LineJoin.Round;
+                switch (name)
+                {
+                    case "shield":
+                        using (GraphicsPath p = Shield()) g.DrawPath(pen, p);
+                        break;
+                    case "shield-check":
+                        using (GraphicsPath p = Shield()) g.DrawPath(pen, p);
+                        g.DrawLines(pen, new[] { new PointF(9, 12), new PointF(11, 14), new PointF(15, 10) });
+                        break;
+                    case "pulse":
+                        g.DrawLines(pen, new[] { new PointF(22, 12), new PointF(18, 12), new PointF(15, 21), new PointF(9, 3), new PointF(6, 12), new PointF(2, 12) });
+                        break;
+                    case "flag":
+                        g.DrawLine(pen, 4, 22, 4, 15);
+                        g.DrawPolygon(pen, new[] { new PointF(4, 4), new PointF(8, 3), new PointF(12, 4.5f), new PointF(16, 5), new PointF(20, 4), new PointF(20, 15), new PointF(16, 16), new PointF(12, 15.5f), new PointF(8, 14), new PointF(4, 15) });
+                        break;
+                    case "list":
+                        for (int i = 0; i < 3; i++)
+                        {
+                            g.DrawLine(pen, 9, 6 + i * 6, 21, 6 + i * 6);
+                            g.FillEllipse(fill, 2.6f, 4.9f + i * 6, 2.2f, 2.2f);
+                        }
+                        break;
+                    case "info":
+                        g.DrawEllipse(pen, 2, 2, 20, 20);
+                        g.DrawLine(pen, 12, 16, 12, 12);
+                        g.FillEllipse(fill, 10.9f, 6.9f, 2.2f, 2.2f);
+                        break;
+                    case "panel":
+                        using (GraphicsPath p = Ui.Round(new RectangleF(3, 3, 18, 18), 2.5f)) g.DrawPath(pen, p);
+                        g.DrawLine(pen, 9, 3, 9, 21);
+                        break;
+                    case "refresh":
+                        g.DrawArc(pen, 3, 3, 18, 18, -60, 300);
+                        g.DrawLines(pen, new[] { new PointF(21, 3), new PointF(21, 8.5f), new PointF(15.5f, 8.5f) });
+                        break;
+                    case "send":
+                        g.DrawPolygon(pen, new[] { new PointF(22, 2), new PointF(15, 22), new PointF(11, 13), new PointF(2, 9) });
+                        g.DrawLine(pen, 22, 2, 11, 13);
+                        break;
+                    case "bolt":
+                        g.DrawPolygon(pen, new[] { new PointF(13, 2), new PointF(3, 14), new PointF(12, 14), new PointF(11, 22), new PointF(21, 10), new PointF(12, 10) });
+                        break;
+                    case "gauge":
+                        g.DrawArc(pen, 2, 4, 20, 20, 180, 180);
+                        g.DrawLine(pen, 12, 14, 16.5f, 9);
+                        g.DrawLine(pen, 2, 14, 22, 14);
+                        break;
+                    case "clock":
+                        g.DrawEllipse(pen, 2, 2, 20, 20);
+                        g.DrawLines(pen, new[] { new PointF(12, 6), new PointF(12, 12), new PointF(16, 14) });
+                        break;
+                    case "eye":
+                        using (GraphicsPath p = new GraphicsPath())
+                        {
+                            p.AddBezier(2, 12, 5, 5, 19, 5, 22, 12);
+                            p.AddBezier(22, 12, 19, 19, 5, 19, 2, 12);
+                            g.DrawPath(pen, p);
+                        }
+                        g.DrawEllipse(pen, 9, 9, 6, 6);
+                        break;
+                    case "laptop":
+                        using (GraphicsPath p = Ui.Round(new RectangleF(4, 4, 16, 11), 1.5f)) g.DrawPath(pen, p);
+                        g.DrawLine(pen, 2, 19, 22, 19);
+                        break;
+                    case "mail":
+                        using (GraphicsPath p = Ui.Round(new RectangleF(2, 4, 20, 16), 2)) g.DrawPath(pen, p);
+                        g.DrawLines(pen, new[] { new PointF(22, 7), new PointF(12, 13), new PointF(2, 7) });
+                        break;
+                    case "alert":
+                        g.DrawPolygon(pen, new[] { new PointF(12, 3), new PointF(22, 20), new PointF(2, 20) });
+                        g.DrawLine(pen, 12, 9, 12, 13.5f);
+                        g.FillEllipse(fill, 10.9f, 15.9f, 2.2f, 2.2f);
+                        break;
+                    case "pin":
+                        using (GraphicsPath p = new GraphicsPath())
+                        {
+                            p.AddBezier(12, 22, 12, 22, 4, 15, 4, 10);
+                            p.AddBezier(4, 10, 4, 5.5f, 7.6f, 2, 12, 2);
+                            p.AddBezier(12, 2, 16.4f, 2, 20, 5.5f, 20, 10);
+                            p.AddBezier(20, 10, 20, 15, 12, 22, 12, 22);
+                            g.DrawPath(pen, p);
+                        }
+                        g.DrawEllipse(pen, 9, 7, 6, 6);
+                        break;
+                    case "message":
+                        g.DrawPolygon(pen, new[] { new PointF(3, 4), new PointF(21, 4), new PointF(21, 16), new PointF(11, 16), new PointF(6, 20), new PointF(6, 16), new PointF(3, 16) });
+                        break;
+                    case "check":
+                        g.DrawLines(pen, new[] { new PointF(20, 6), new PointF(9, 17), new PointF(4, 12) });
+                        break;
+                    case "arrow-right":
+                        g.DrawLine(pen, 5, 12, 19, 12);
+                        g.DrawLines(pen, new[] { new PointF(13, 6), new PointF(19, 12), new PointF(13, 18) });
+                        break;
+                    case "server":
+                        using (GraphicsPath p = Ui.Round(new RectangleF(2, 2, 20, 8), 2)) g.DrawPath(pen, p);
+                        using (GraphicsPath p = Ui.Round(new RectangleF(2, 14, 20, 8), 2)) g.DrawPath(pen, p);
+                        g.FillEllipse(fill, 5, 5, 2, 2);
+                        g.FillEllipse(fill, 5, 17, 2, 2);
+                        break;
+                }
+            }
+            g.Restore(saved);
+        }
+
+        static GraphicsPath Shield()
+        {
+            GraphicsPath p = new GraphicsPath();
+            p.AddLine(12, 2, 20, 5);
+            p.AddLine(20, 5, 20, 12);
+            p.AddBezier(20, 12, 20, 18, 12, 22, 12, 22);
+            p.AddBezier(12, 22, 12, 22, 4, 18, 4, 12);
+            p.AddLine(4, 12, 4, 5);
+            p.CloseFigure();
+            return p;
+        }
+    }
+
+    public static class Icons
+    {
+        /// <summary>Shield with a status dot, for the tray and the window.</summary>
+        public static Icon Shield(Health h, int size)
+        {
+            using (Bitmap bmp = new Bitmap(size, size))
+            {
+                using (Graphics g = Graphics.FromImage(bmp))
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    float s = size;
+                    using (GraphicsPath p = new GraphicsPath())
+                    {
+                        p.AddLines(new[]
+                        {
+                            new PointF(s * 0.5f, s * 0.04f), new PointF(s * 0.9f, s * 0.18f), new PointF(s * 0.86f, s * 0.56f),
+                            new PointF(s * 0.5f, s * 0.96f), new PointF(s * 0.14f, s * 0.56f), new PointF(s * 0.1f, s * 0.18f),
+                        });
+                        p.CloseFigure();
+                        using (SolidBrush b = new SolidBrush(Color.FromArgb(10, 10, 10))) g.FillPath(b, p);
+                        using (Pen pen = new Pen(Color.White, Math.Max(1f, s / 16f))) g.DrawPath(pen, p);
+                    }
+                    float d = s * 0.46f;
+                    RectangleF dot = new RectangleF(s - d - 0.5f, s - d - 0.5f, d, d);
+                    using (SolidBrush b = new SolidBrush(Palette.Light().C3))
+                    {
+                        Color c = h == Health.Protected ? Palette.Light().C3
+                            : h == Health.Offline || h == Health.Degraded ? Palette.Light().C4
+                            : h == Health.Quarantined || h == Health.AgentStopped ? Palette.Light().C2
+                            : Color.FromArgb(160, 160, 160);
+                        b.Color = c;
+                        g.FillEllipse(b, dot);
+                    }
+                    using (Pen pen = new Pen(Color.White, Math.Max(1f, s / 16f))) g.DrawEllipse(pen, dot);
+                }
+                IntPtr handle = bmp.GetHicon();
+                Icon icon = (Icon)Icon.FromHandle(handle).Clone();
+                DestroyIcon(handle);
+                return icon;
+            }
+        }
+
+        [DllImport("user32.dll")]
+        static extern bool DestroyIcon(IntPtr handle);
+    }
+
+    // ------------------------------------------------------------------ data
 
     /// <summary>Talks to the agent service. Every call blocks: use from a background thread.</summary>
     public static class AgentLink
@@ -83,8 +506,7 @@ namespace DefendNet.Tray
                 StreamReader reader = new StreamReader(pipe, new UTF8Encoding(false));
                 writer.WriteLine(Json.Serialize(request));
                 writer.Flush();
-                string line = reader.ReadLine();
-                return Json.ParseObject(line);
+                return Json.ParseObject(reader.ReadLine());
             }
         }
 
@@ -129,7 +551,7 @@ namespace DefendNet.Tray
             else if (!fresh)
             {
                 r.Health = contact.HasValue || error.Length > 0 ? Health.Offline : Health.Unknown;
-                r.Title = r.Health == Health.Unknown ? "Connecting..." : "Not connected to the server";
+                r.Title = r.Health == Health.Unknown ? "Connecting" : "Not connected to the server";
                 r.Detail = r.Health == Health.Unknown
                     ? "The agent is starting and contacting the DefendNet server."
                     : "This laptop cannot reach the DefendNet server. Check that Tailscale is connected and you are online. " +
@@ -140,7 +562,7 @@ namespace DefendNet.Tray
                 r.Health = Health.Degraded;
                 r.Title = "Connected, with a problem";
                 r.Detail = "This laptop is reporting in, but part of the protection is not working. " +
-                           "The details have been sent to IT; see Recent activity below.";
+                           "The details have been sent to IT; see Activity.";
             }
             else
             {
@@ -165,399 +587,899 @@ namespace DefendNet.Tray
             double s = (DateTime.UtcNow - utc.Value).TotalSeconds;
             if (s < 10) return "just now";
             if (s < 60) return string.Format("{0:0} s ago", s);
-            if (s < 3600) return string.Format("{0:0} min ago", s / 60);
-            if (s < 86400) return string.Format("{0:0} h ago", s / 3600);
+            if (s < 3600) return string.Format("{0:0} min ago", Math.Floor(s / 60));
+            if (s < 86400) return string.Format("{0:0} h ago", Math.Floor(s / 3600));
             return utc.Value.ToLocalTime().ToString("d MMM, HH:mm");
+        }
+
+        public static List<int> Ints(IDictionary<string, object> d, string key)
+        {
+            List<int> list = new List<int>();
+            object v;
+            if (d != null && d.TryGetValue(key, out v) && v is IEnumerable && !(v is string))
+                foreach (object o in (IEnumerable)v)
+                {
+                    try { list.Add(Convert.ToInt32(o)); } catch (Exception) { }
+                }
+            return list;
+        }
+
+        public static List<Dictionary<string, object>> Items(IDictionary<string, object> d, string key)
+        {
+            List<Dictionary<string, object>> list = new List<Dictionary<string, object>>();
+            object v;
+            if (d != null && d.TryGetValue(key, out v) && v is IEnumerable && !(v is string))
+                foreach (object o in (IEnumerable)v)
+                    if (o is Dictionary<string, object>) list.Add((Dictionary<string, object>)o);
+            return list;
         }
     }
 
-    public static class Icons
+    public class Category
     {
-        /// <summary>Black shield with a status dot, drawn at any size (tray, window, taskbar).</summary>
-        public static Icon Shield(Health h, int size)
+        public string Key, Title, Hint, Glyph;
+
+        public static readonly Category[] All =
         {
-            using (Bitmap bmp = new Bitmap(size, size))
+            new Category { Key = "phishing", Title = "Suspicious email or link", Hint = "A message asking for passwords, payment, or to open a file", Glyph = "mail" },
+            new Category { Key = "suspicious_program", Title = "Unknown program or pop-up", Hint = "Something installed itself, or a warning you don't recognise", Glyph = "alert" },
+            new Category { Key = "slow_or_strange", Title = "Laptop acting strangely", Hint = "Very slow, fans racing, settings changing by themselves", Glyph = "pulse" },
+            new Category { Key = "lost_device", Title = "Lost or stolen laptop", Hint = "Report it straight away so the team can protect your account", Glyph = "pin" },
+            new Category { Key = "other", Title = "Something else", Hint = "Anything that doesn't feel right", Glyph = "message" },
+        };
+
+        public static Category Find(string key)
+        {
+            foreach (Category c in All) if (c.Key == key) return c;
+            return All[All.Length - 1];
+        }
+    }
+
+    /// <summary>Reports this user sent from this laptop, kept in their own profile.</summary>
+    public static class ReportStore
+    {
+        static string FilePath
+        {
+            get
             {
-                using (Graphics g = Graphics.FromImage(bmp))
-                {
-                    g.SmoothingMode = SmoothingMode.AntiAlias;
-                    float s = size;
-                    using (GraphicsPath p = new GraphicsPath())
-                    {
-                        p.AddLines(new[]
-                        {
-                            new PointF(s * 0.5f, s * 0.04f), new PointF(s * 0.9f, s * 0.18f), new PointF(s * 0.86f, s * 0.56f),
-                            new PointF(s * 0.5f, s * 0.96f), new PointF(s * 0.14f, s * 0.56f), new PointF(s * 0.1f, s * 0.18f),
-                        });
-                        p.CloseFigure();
-                        using (SolidBrush b = new SolidBrush(Theme.Ink)) g.FillPath(b, p);
-                        using (Pen pen = new Pen(Color.White, Math.Max(1f, s / 16f))) g.DrawPath(pen, p);
-                    }
-                    float d = s * 0.46f;
-                    RectangleF dot = new RectangleF(s - d - 0.5f, s - d - 0.5f, d, d);
-                    using (SolidBrush b = new SolidBrush(Theme.Of(h))) g.FillEllipse(b, dot);
-                    using (Pen pen = new Pen(Color.White, Math.Max(1f, s / 16f))) g.DrawEllipse(pen, dot);
-                }
-                IntPtr handle = bmp.GetHicon();
-                Icon icon = (Icon)Icon.FromHandle(handle).Clone();
-                DestroyIcon(handle);
-                return icon;
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DefendNet", "reports.json");
             }
         }
 
-        [DllImport("user32.dll")]
-        static extern bool DestroyIcon(IntPtr handle);
+        public static List<Dictionary<string, object>> Load()
+        {
+            try
+            {
+                if (File.Exists(FilePath)) return Reading.Items(Json.ParseObject(File.ReadAllText(FilePath, Encoding.UTF8)), "reports");
+            }
+            catch (Exception) { }
+            return new List<Dictionary<string, object>>();
+        }
+
+        public static void Add(string category, string text)
+        {
+            List<Dictionary<string, object>> all = Load();
+            Dictionary<string, object> item = new Dictionary<string, object>();
+            item["time"] = DateTime.UtcNow.ToString("o");
+            item["category"] = category;
+            item["text"] = text;
+            all.Insert(0, item);
+            if (all.Count > 100) all.RemoveRange(100, all.Count - 100);
+            Dictionary<string, object> doc = new Dictionary<string, object>();
+            doc["reports"] = all;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
+                File.WriteAllText(FilePath, Json.Serialize(doc), new UTF8Encoding(false));
+            }
+            catch (Exception) { }
+        }
     }
 
-    /// <summary>Round status badge with a glyph: check, exclamation, or cross.</summary>
-    public class StatusBadge : Control
+    // -------------------------------------------------------------- controls
+
+    /// <summary>Base for custom-painted controls: double-buffered, themed.</summary>
+    public class Surface : Control
     {
-        Health health = Health.Unknown;
-
-        public StatusBadge()
+        public Surface()
         {
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor, true);
-            BackColor = Color.Transparent;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint |
+                     ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
         }
 
-        public Health Health
-        {
-            get { return health; }
-            set { health = value; Invalidate(); }
-        }
+        protected static int Px(float v) { return Theme.Px(v); }
+        protected virtual Color Underlay { get { return Theme.P.Bg; } }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            float s = Math.Min(Width, Height) - 1;
-            using (SolidBrush b = new SolidBrush(Theme.Of(health))) g.FillEllipse(b, 0, 0, s, s);
-            using (Pen pen = new Pen(Color.White, s / 11f))
-            {
-                pen.StartCap = pen.EndCap = LineCap.Round;
-                if (health == Health.Protected)
-                {
-                    g.DrawLines(pen, new[] { new PointF(s * 0.28f, s * 0.52f), new PointF(s * 0.44f, s * 0.67f), new PointF(s * 0.73f, s * 0.36f) });
-                }
-                else if (health == Health.Quarantined || health == Health.AgentStopped)
-                {
-                    g.DrawLine(pen, s * 0.33f, s * 0.33f, s * 0.67f, s * 0.67f);
-                    g.DrawLine(pen, s * 0.67f, s * 0.33f, s * 0.33f, s * 0.67f);
-                }
-                else if (health == Health.Unknown)
-                {
-                    for (int i = 0; i < 3; i++) g.FillEllipse(Brushes.White, s * (0.3f + i * 0.16f) - s * 0.04f, s * 0.46f, s * 0.08f, s * 0.08f);
-                }
-                else
-                {
-                    g.DrawLine(pen, s * 0.5f, s * 0.27f, s * 0.5f, s * 0.56f);
-                    g.FillEllipse(Brushes.White, s * 0.5f - s * 0.05f, s * 0.67f, s * 0.1f, s * 0.1f);
-                }
-            }
+            Ui.Prep(g);
+            using (SolidBrush b = new SolidBrush(Underlay)) g.FillRectangle(b, ClientRectangle);
+            Draw(g);
         }
+
+        protected virtual void Draw(Graphics g) { }
     }
 
-    public class FlatButton : Button
+    public class PillButton : Surface
     {
-        public FlatButton(string text, bool primary)
+        public bool Primary;
+        public string Icon;
+        bool hover;
+        public Color? On;
+
+        public PillButton(string text, bool primary, string icon)
         {
             Text = text;
-            FlatStyle = FlatStyle.Flat;
-            Font = Theme.Ui(9.75f, primary ? FontStyle.Bold : FontStyle.Regular);
+            Primary = primary;
+            Icon = icon;
             Cursor = Cursors.Hand;
-            BackColor = primary ? Theme.Ink : Color.White;
-            ForeColor = primary ? Color.White : Theme.Ink;
-            FlatAppearance.BorderColor = primary ? Theme.Ink : Color.FromArgb(200, 200, 200);
-            FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(45, 45, 45) : Color.FromArgb(242, 242, 242);
-            FlatAppearance.MouseDownBackColor = primary ? Color.FromArgb(70, 70, 70) : Color.FromArgb(232, 232, 232);
-            UseVisualStyleBackColor = false;
+            Height = Px(38);
+            TabStop = true;
+        }
+
+        protected override Color Underlay { get { return On.HasValue ? On.Value : Theme.P.Bg; } }
+
+        public int Preferred
+        {
+            get { return (int)Ui.Width(Text, Typeface.Get(9.75f, 500)) + Px(Icon == null ? 36 : 58); }
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
+        protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
+
+        protected override void Draw(Graphics g)
+        {
+            Palette p = Theme.P;
+            RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+            Color bg = Primary ? (hover && Enabled ? p.PrimaryHover : p.Primary) : (hover && Enabled ? p.Muted : p.Card);
+            Color fg = Primary ? p.PrimaryFg : p.Fg;
+            if (!Enabled) { bg = Color.FromArgb(Primary ? 120 : 255, bg); fg = Color.FromArgb(140, fg); }
+            using (GraphicsPath path = Ui.Round(r, Px(8)))
+            {
+                using (SolidBrush b = new SolidBrush(bg)) g.FillPath(b, path);
+                if (!Primary) using (Pen pen = new Pen(p.Border, Math.Max(1f, Theme.Scale))) g.DrawPath(pen, path);
+            }
+            Font font = Typeface.Get(9.75f, 500);
+            float tw = Ui.Width(Text, font);
+            float iw = Icon == null ? 0 : Px(16) + Px(8);
+            float x = (Width - tw - iw) / 2;
+            if (Icon != null) Glyph.Draw(g, Icon, new RectangleF(x, (Height - Px(16)) / 2f, Px(16), Px(16)), fg);
+            Ui.Text(g, Text, font, fg, new RectangleF(x + iw, 0, tw + 4, Height));
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) OnClick(EventArgs.Empty);
+            base.OnKeyDown(e);
         }
     }
 
-    public class StatusWindow : Form
+    /// <summary>Card with a title row, like the website's panels.</summary>
+    public class CardBox : Surface
     {
-        readonly StatusBadge badge = new StatusBadge();
-        readonly Label title = new Label();
-        readonly Label detail = new Label();
-        readonly Dictionary<string, Label> values = new Dictionary<string, Label>();
-        readonly ListBox activity = new ListBox();
-        readonly FlatButton check = new FlatButton("Check connection", true);
-        readonly FlatButton report = new FlatButton("Report a problem", false);
-        readonly Label version = new Label();
-        readonly Label footer = new Label();
-        public event EventHandler CheckRequested;
-        public event EventHandler ReportRequested;
+        public string Title, Subtitle;
+        public Color? BorderColor;
 
-        static readonly string[][] Rows =
+        protected int HeaderHeight { get { return Title == null ? Px(16) : Px(Subtitle == null ? 50 : 66); } }
+
+        protected override void Draw(Graphics g)
         {
-            new[] { "endpoint", "Laptop name" },
-            new[] { "server", "Server" },
-            new[] { "tailnet", "Tailscale address" },
-            new[] { "contact", "Last contact" },
-            new[] { "sysmon", "Live detection" },
-            new[] { "events", "Events sent today" },
-        };
-
-        public StatusWindow()
-        {
-            Text = "DefendNet";
-            Icon = Icons.Shield(Health.Unknown, 32);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            AutoScaleDimensions = new SizeF(96f, 96f);
-            Font = Theme.Ui(9.75f);
-            BackColor = Color.White;
-            ForeColor = Theme.Ink;
-            FormBorderStyle = FormBorderStyle.FixedSingle;
-            MaximizeBox = false;
-            StartPosition = FormStartPosition.Manual;
-            ClientSize = new Size(440, 640);
-            Rectangle area = Screen.PrimaryScreen.WorkingArea;
-            Location = new Point(area.Right - Width - 16, area.Bottom - Height - 16);
-
-            Panel header = new Panel();
-            header.BackColor = Theme.Ink;
-            header.SetBounds(0, 0, 440, 52);
-            Label brand = new Label();
-            brand.Text = "DefendNet";
-            brand.ForeColor = Color.White;
-            brand.Font = Theme.Ui(13f, FontStyle.Bold);
-            brand.SetBounds(20, 13, 200, 26);
-            version.ForeColor = Color.FromArgb(160, 160, 160);
-            version.Font = Theme.Ui(8.5f);
-            version.TextAlign = ContentAlignment.MiddleRight;
-            version.SetBounds(240, 17, 180, 20);
-            header.Controls.Add(brand);
-            header.Controls.Add(version);
-
-            badge.SetBounds(20, 72, 44, 44);
-            title.Font = Theme.Ui(15f, FontStyle.Bold);
-            title.SetBounds(76, 70, 344, 28);
-            title.AutoEllipsis = true;
-            detail.ForeColor = Theme.Muted;
-            detail.SetBounds(76, 100, 344, 66);
-
-            Panel details = new Panel();
-            details.BackColor = Theme.Surface;
-            details.SetBounds(20, 176, 400, 8 + Rows.Length * 28);
-            details.Paint += delegate(object s, PaintEventArgs e)
+            Ui.Card(g, new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), BorderColor.HasValue ? BorderColor.Value : Theme.P.Border);
+            if (Title != null)
             {
-                using (Pen pen = new Pen(Theme.Line)) e.Graphics.DrawRectangle(pen, 0, 0, details.Width - 1, details.Height - 1);
-            };
-            for (int i = 0; i < Rows.Length; i++)
-            {
-                Label name = new Label();
-                name.Text = Rows[i][1];
-                name.ForeColor = Theme.Muted;
-                name.BackColor = Color.Transparent;
-                name.SetBounds(14, 8 + i * 28, 150, 22);
-                name.TextAlign = ContentAlignment.MiddleLeft;
-                Label value = new Label();
-                value.BackColor = Color.Transparent;
-                value.SetBounds(164, 8 + i * 28, 224, 22);
-                value.TextAlign = ContentAlignment.MiddleRight;
-                value.AutoEllipsis = true;
-                value.Text = "–";
-                values[Rows[i][0]] = value;
-                details.Controls.Add(name);
-                details.Controls.Add(value);
+                Ui.Text(g, Title, Typeface.Get(11f, 600), Theme.P.Fg, new RectangleF(Px(20), Px(16), Width - Px(40), Px(22)));
+                if (Subtitle != null)
+                    Ui.Text(g, Subtitle, Typeface.Get(9.25f, 400), Theme.P.MutedFg, new RectangleF(Px(20), Px(38), Width - Px(40), Px(18)));
             }
-
-            int y = details.Bottom + 16;
-            check.SetBounds(20, y, 194, 36);
-            report.SetBounds(226, y, 194, 36);
-            check.Click += delegate { if (CheckRequested != null) CheckRequested(this, EventArgs.Empty); };
-            report.Click += delegate { if (ReportRequested != null) ReportRequested(this, EventArgs.Empty); };
-
-            Label recent = new Label();
-            recent.Text = "Recent activity";
-            recent.Font = Theme.Ui(9.75f, FontStyle.Bold);
-            recent.SetBounds(20, y + 54, 400, 20);
-
-            activity.SetBounds(20, y + 78, 400, 640 - (y + 78) - 40);
-            activity.BorderStyle = BorderStyle.None;
-            activity.DrawMode = DrawMode.OwnerDrawFixed;
-            activity.ItemHeight = 30;
-            activity.IntegralHeight = false;
-            activity.SelectionMode = SelectionMode.None;
-            activity.DrawItem += DrawActivity;
-
-
-            footer.Text = "Closing this window keeps protection running in the background.";
-            footer.ForeColor = Theme.Muted;
-            footer.Font = Theme.Ui(8.5f);
-            footer.SetBounds(20, 612, 400, 18);
-
-            Controls.AddRange(new Control[] { header, badge, title, detail, details, check, report, recent, activity, footer });
+            DrawBody(g, new RectangleF(Px(20), HeaderHeight, Width - Px(40), Height - HeaderHeight - Px(16)));
         }
 
-        public void SetBusy(bool busy)
+        protected virtual void DrawBody(Graphics g, RectangleF body) { }
+    }
+
+    public class StatTile : CardBox
+    {
+        public string Label, Value, Sub, Icon;
+        public List<int> Series;
+        public Color SeriesColor;
+
+        protected override void Draw(Graphics g)
         {
-            check.Enabled = !busy;
-            check.Text = busy ? "Checking..." : "Check connection";
+            Palette p = Theme.P;
+            Ui.Card(g, new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), p.Border);
+            int pad = Px(18);
+            RectangleF iconBox = new RectangleF(pad, pad, Px(30), Px(30));
+            using (GraphicsPath path = Ui.Round(iconBox, Px(7)))
+            using (SolidBrush b = new SolidBrush(p.Muted)) g.FillPath(b, path);
+            Glyph.Draw(g, Icon, new RectangleF(iconBox.X + Px(7), iconBox.Y + Px(7), Px(16), Px(16)), p.Fg);
+            Ui.Text(g, Label, Typeface.Get(9.25f, 500), p.MutedFg, new RectangleF(iconBox.Right + Px(10), pad, Width - iconBox.Right - Px(10) - pad, Px(30)));
+            Ui.Text(g, Value, Typeface.Get(20f, 600), p.Fg, new RectangleF(pad, Px(58), Width - pad * 2, Px(34)));
+            bool spark = Series != null && Series.Count > 1;
+            Font subFont = Typeface.Get(8.75f, 400);
+            float sparkX = Width * 0.56f;
+            // When the caption and the sparkline would touch, the caption gives way.
+            if (!spark || pad + Ui.Width(Sub, subFont) + Px(8) <= sparkX)
+                Ui.Text(g, Sub, subFont, p.MutedFg, new RectangleF(pad, Px(94), (spark ? sparkX : Width) - pad, Px(20)));
+            if (spark)
+                Ui.Sparkline(g, Series, new RectangleF(sparkX, Px(84), Width - sparkX - pad, Px(28)), SeriesColor);
+        }
+    }
+
+    /// <summary>The big status card at the top of the Status page.</summary>
+    public class HeroCard : Surface
+    {
+        public Reading Reading;
+        public readonly PillButton Check = new PillButton("Check connection", true, "refresh");
+        public readonly PillButton Report = new PillButton("Report a problem", false, "flag");
+
+        public HeroCard()
+        {
+            Controls.Add(Check);
+            Controls.Add(Report);
         }
 
-        public void Render(Reading r)
+        // Buttons move under the text when the title would not fit beside them.
+        bool Stacked
         {
-            Icon = Icons.Shield(r.Health, 32);
-            badge.Health = r.Health;
-            title.Text = r.Title;
-            title.ForeColor = r.Health == Health.Quarantined ? Theme.Alert : Theme.Ink;
-            footer.Visible = r.Health != Health.AgentStopped;
-            detail.Text = r.Detail;
-            Dictionary<string, object> d = r.Data;
-            if (d == null)
+            get
             {
-                foreach (Label l in values.Values) l.Text = "–";
-                activity.Items.Clear();
-                version.Text = "";
-                report.Enabled = false;
+                if (Width < Px(720)) return true;
+                if (Reading == null) return false;
+                float beside = Width - Px(100) - Px(24) - Px(34) - Math.Max(Check.Preferred, Px(170)) - Math.Max(Report.Preferred, Px(170));
+                return Ui.Width(Reading.Title, Typeface.Get(16f, 600)) > beside;
+            }
+        }
+
+        string ReasonLine
+        {
+            get
+            {
+                if (Reading == null || Reading.Health != Health.Quarantined || Reading.Data == null) return null;
+                object v;
+                Dictionary<string, object> c = Reading.Data.TryGetValue("last_command", out v) ? v as Dictionary<string, object> : null;
+                if (c == null || Json.Str(c, "action", "") != "quarantine") return "Ask IT why this laptop was quarantined.";
+                string by = Json.Str(c, "requested_by", "");
+                return "Reason: " + Json.Str(c, "reason", "not given") + (by.Length > 0 ? "   ·   by " + by : "") +
+                       "   ·   " + Reading.Ago(Reading.Time(c, "time"));
+            }
+        }
+
+        public int PreferredHeight
+        {
+            get
+            {
+                float textWidth = Stacked ? Width - Px(120) : Width - Px(120) - Px(380);
+                float detail = Ui.Measure(Reading == null ? "" : Reading.Detail, Typeface.Get(10f, 400), Math.Max(100, textWidth)).Height;
+                int h = Math.Max(Px(124), Px(70) + (int)(TitleHeight(textWidth) - Px(30)) + (int)detail + Px(26));
+                if (Stacked) h += Px(54);
+                if (ReasonLine != null) h += Px(48);
+                return h;
+            }
+        }
+
+        /// <summary>The title wraps onto a second line when the card is narrow.</summary>
+        float TitleHeight(float textWidth)
+        {
+            if (Reading == null) return Px(30);
+            return Math.Max(Px(30), Ui.Measure(Reading.Title, Typeface.Get(16f, 600), Math.Max(100, textWidth)).Height + Px(2));
+        }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            Check.Width = Math.Max(Check.Preferred, Px(170));
+            Report.Width = Math.Max(Report.Preferred, Px(170));
+            int reasonH = ReasonLine != null ? Px(48) : 0;
+            if (Stacked)
+            {
+                int y = Height - reasonH - Px(24) - Check.Height;
+                bool room = Px(100) + Check.Width + Px(10) + Report.Width <= Width - Px(24);
+                Check.Location = new Point(room ? Px(100) : Px(28), y);
+                Report.Location = new Point(Check.Right + Px(10), y);
+            }
+            else
+            {
+                int y = (Height - reasonH - Check.Height) / 2;
+                Report.Location = new Point(Width - Px(24) - Report.Width, y);
+                Check.Location = new Point(Report.Left - Px(10) - Check.Width, y);
+            }
+            Check.On = Report.On = Theme.P.Card;
+        }
+
+        protected override void Draw(Graphics g)
+        {
+            Palette p = Theme.P;
+            Health h = Reading == null ? Health.Unknown : Reading.Health;
+            bool alert = h == Health.Quarantined;
+            Ui.Card(g, new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), alert ? p.C2 : p.Border);
+            if (Reading == null) return;
+            Color c = Theme.Of(h);
+            float badge = Px(52);
+            RectangleF b = new RectangleF(Px(28), Px(26), badge, badge);
+            using (SolidBrush ring = new SolidBrush(Color.FromArgb(p.Dark ? 60 : 36, c))) g.FillEllipse(ring, b.X - Px(6), b.Y - Px(6), badge + Px(12), badge + Px(12));
+            using (SolidBrush fill = new SolidBrush(c)) g.FillEllipse(fill, b);
+            string glyph = h == Health.Protected ? "check" : h == Health.Quarantined || h == Health.AgentStopped ? "shield" : h == Health.Unknown ? "clock" : "alert";
+            Glyph.Draw(g, glyph, new RectangleF(b.X + Px(14), b.Y + Px(14), Px(24), Px(24)), Color.White);
+
+            float x = Px(100);
+            float textWidth = Stacked ? Width - x - Px(24) : Check.Left - x - Px(24);
+            float titleH = TitleHeight(textWidth);
+            Ui.Text(g, Reading.Title, Typeface.Get(16f, 600), alert ? p.C2 : p.Fg, new RectangleF(x, Px(26), textWidth, titleH),
+                titleH > Px(30), StringAlignment.Near, titleH > Px(30) ? StringAlignment.Near : StringAlignment.Center);
+            float detailH = Ui.Measure(Reading.Detail, Typeface.Get(10f, 400), textWidth).Height + Px(4);
+            Ui.Text(g, Reading.Detail, Typeface.Get(10f, 400), p.MutedFg, new RectangleF(x, Px(30) + titleH, textWidth, detailH), true, StringAlignment.Near, StringAlignment.Near);
+
+            string reason = ReasonLine;
+            if (reason != null)
+            {
+                RectangleF band = new RectangleF(1.5f, Height - Px(48), Width - 3.5f, Px(46));
+                using (SolidBrush tint = new SolidBrush(Color.FromArgb(p.Dark ? 40 : 18, p.C2))) g.FillRectangle(tint, band);
+                Glyph.Draw(g, "info", new RectangleF(Px(28), band.Y + Px(14), Px(18), Px(18)), p.C2);
+                Ui.Text(g, reason, Typeface.Get(9.5f, 500), p.Fg, new RectangleF(Px(56), band.Y, Width - Px(80), band.Height));
+            }
+        }
+    }
+
+    /// <summary>Vertical timeline of activity, optionally grouped by day.</summary>
+    public class Timeline : CardBox
+    {
+        public List<Dictionary<string, object>> Items = new List<Dictionary<string, object>>();
+        public int Max = 100;
+        public bool Grouped;
+        public string LinkText;
+        public event EventHandler LinkClicked;
+
+        public Timeline() { Cursor = Cursors.Default; }
+
+        IEnumerable<Dictionary<string, object>> Shown { get { return Items.Take(Max); } }
+
+        /// <summary>The agent logs raw error text for IT; show the laptop user what it means.</summary>
+        public static string Plain(string text)
+        {
+            if (!text.StartsWith("Problem: ", StringComparison.Ordinal)) return text;
+            string m = text.Substring(9).ToLowerInvariant();
+            if (m.Contains("401") || m.Contains("403") || m.Contains("unauthorized") || m.Contains("forbidden"))
+                return "The server did not accept this laptop. IT has been told";
+            if (m.Contains("event log") || m.Contains("sysmon") || m.Contains("defender"))
+                return "Could not read some security events. IT has been told";
+            if (m.Contains("firewall") || m.Contains("quarantine"))
+                return "Could not change the firewall. IT has been told";
+            if (m.Contains("connect") || m.Contains("remote name") || m.Contains("timed out") || m.Contains("timeout") ||
+                m.Contains("unable to") || m.Contains("ssl") || m.Contains("tls") || m.Contains("(50"))
+                return "Lost contact with the DefendNet server";
+            return "Something went wrong. IT has been told";
+        }
+
+        static string Day(DateTime? utc)
+        {
+            if (!utc.HasValue) return "Earlier";
+            DateTime local = utc.Value.ToLocalTime().Date;
+            if (local == DateTime.Now.Date) return "Today";
+            if (local == DateTime.Now.Date.AddDays(-1)) return "Yesterday";
+            return local.ToString("dddd d MMMM");
+        }
+
+        public int PreferredHeight
+        {
+            get
+            {
+                int h = HeaderHeight + Px(12);
+                string day = null;
+                foreach (Dictionary<string, object> item in Shown)
+                {
+                    string d = Day(Reading.Time(item, "time"));
+                    if (Grouped && d != day) { h += Px(32); day = d; }
+                    h += Px(52);
+                }
+                return Math.Max(h, HeaderHeight + Px(70));
+            }
+        }
+
+        RectangleF LinkRect
+        {
+            get
+            {
+                if (LinkText == null) return RectangleF.Empty;
+                float w = Ui.Width(LinkText, Typeface.Get(9.25f, 500)) + Px(22);
+                return new RectangleF(Width - Px(20) - w, Px(14), w, Px(26));
+            }
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            Cursor = LinkRect.Contains(e.Location) ? Cursors.Hand : Cursors.Default;
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            if (LinkRect.Contains(e.Location) && LinkClicked != null) LinkClicked(this, EventArgs.Empty);
+            base.OnMouseClick(e);
+        }
+
+        protected override void DrawBody(Graphics g, RectangleF body)
+        {
+            Palette p = Theme.P;
+            if (LinkText != null)
+            {
+                RectangleF l = LinkRect;
+                Ui.Text(g, LinkText, Typeface.Get(9.25f, 500), p.Fg, new RectangleF(l.X, l.Y, l.Width - Px(18), l.Height));
+                Glyph.Draw(g, "arrow-right", new RectangleF(l.Right - Px(14), l.Y + Px(6), Px(14), Px(14)), p.Fg);
+            }
+            List<Dictionary<string, object>> shown = Shown.ToList();
+            if (shown.Count == 0)
+            {
+                Ui.Text(g, "No activity yet.", Typeface.Get(10f, 400), p.MutedFg, new RectangleF(body.X, body.Y, body.Width, Px(40)));
                 return;
             }
-            report.Enabled = true;
-            version.Text = "Agent " + Json.Str(d, "version", "");
-            values["endpoint"].Text = Json.Str(d, "endpoint_id", "–");
-            string server = Json.Str(d, "server_url", "–");
-            values["server"].Text = server.Replace("https://", "").Replace("http://", "");
-            values["tailnet"].Text = Json.Str(d, "tailnet_ip", "not connected");
-            values["contact"].Text = Reading.Ago(Reading.Time(d, "last_contact"));
-            values["sysmon"].Text = Json.Bool(d, "sysmon_installed", false) ? "On (Sysmon)" : "Defender alerts only";
-            values["events"].Text = Json.Long(d, "events_today", 0).ToString("N0");
-
-            object items;
-            activity.BeginUpdate();
-            activity.Items.Clear();
-            if (d.TryGetValue("activity", out items) && items is IEnumerable)
-                foreach (object item in (IEnumerable)items)
-                    if (item is Dictionary<string, object>) activity.Items.Add(item);
-            if (activity.Items.Count == 0) activity.Items.Add(new Dictionary<string, object> { { "kind", "ok" }, { "text", "No activity yet" } });
-            activity.EndUpdate();
-        }
-
-        void DrawActivity(object sender, DrawItemEventArgs e)
-        {
-            if (e.Index < 0) return;
-            Dictionary<string, object> item = (Dictionary<string, object>)activity.Items[e.Index];
-            Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            using (SolidBrush bg = new SolidBrush(Color.White)) g.FillRectangle(bg, e.Bounds);
-            Rectangle b = e.Bounds;
-            using (SolidBrush dot = new SolidBrush(Theme.OfKind(Json.Str(item, "kind", "ok"))))
-                g.FillEllipse(dot, b.Left + 2, b.Top + b.Height / 2 - 4, 8, 8);
-            string when = Reading.Ago(Reading.Time(item, "time"));
-            if (Json.Str(item, "time", "").Length == 0) when = "";
-            Size whenSize = TextRenderer.MeasureText(when, Theme.Ui(8.5f));
-            TextRenderer.DrawText(g, Json.Str(item, "text", ""), Font,
-                new Rectangle(b.Left + 18, b.Top, b.Width - 26 - whenSize.Width, b.Height), Theme.Ink,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-            TextRenderer.DrawText(g, when, Theme.Ui(8.5f), new Rectangle(b.Right - whenSize.Width - 2, b.Top, whenSize.Width, b.Height),
-                Theme.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
-            using (Pen line = new Pen(Theme.Line)) g.DrawLine(line, b.Left, b.Bottom - 1, b.Right, b.Bottom - 1);
-        }
-
-        protected override void OnFormClosing(FormClosingEventArgs e)
-        {
-            if (e.CloseReason == CloseReason.UserClosing)
+            float y = body.Y;
+            string day = null;
+            float lineX = body.X + Px(5);
+            for (int i = 0; i < shown.Count; i++)
             {
-                e.Cancel = true;
-                Hide();
+                Dictionary<string, object> item = shown[i];
+                DateTime? t = Reading.Time(item, "time");
+                string d = Day(t);
+                if (Grouped && d != day)
+                {
+                    Ui.Text(g, d.ToUpperInvariant(), Typeface.Get(8.25f, 600), p.MutedFg, new RectangleF(body.X, y + Px(6), body.Width, Px(20)));
+                    y += Px(32);
+                    day = d;
+                }
+                bool last = i == shown.Count - 1 || (Grouped && Day(Reading.Time(shown[i + 1], "time")) != d);
+                if (!last)
+                    using (Pen line = new Pen(p.Border, Math.Max(1f, Theme.Scale * 1.5f))) g.DrawLine(line, lineX, y + Px(14), lineX, y + Px(52) + Px(8));
+                Color c = Theme.OfKind(Json.Str(item, "kind", "ok"));
+                using (SolidBrush halo = new SolidBrush(p.Card)) g.FillEllipse(halo, lineX - Px(7), y + Px(2), Px(14), Px(14));
+                Ui.Dot(g, c, lineX, y + Px(9), Px(10));
+                float tx = body.X + Px(24);
+                Ui.Text(g, Plain(Json.Str(item, "text", "")), Typeface.Get(10f, 500), p.Fg, new RectangleF(tx, y, body.Right - tx, Px(20)));
+                string when = t.HasValue ? Reading.Ago(t) + "  ·  " + t.Value.ToLocalTime().ToString("HH:mm") : "";
+                Ui.Text(g, when, Typeface.Get(8.75f, 400), p.MutedFg, new RectangleF(tx, y + Px(21), body.Right - tx, Px(18)));
+                y += Px(52);
             }
-            base.OnFormClosing(e);
         }
     }
 
-    public class ReportDialog : Form
+    /// <summary>Label / value rows, like the website's Facts.</summary>
+    public class FactsCard : CardBox
     {
-        static readonly string[][] Categories =
+        public List<KeyValuePair<string, string>> Rows = new List<KeyValuePair<string, string>>();
+
+        public int PreferredHeight { get { return HeaderHeight + Rows.Count * Px(36) + Px(8); } }
+
+        protected override void DrawBody(Graphics g, RectangleF body)
         {
-            new[] { "phishing", "A suspicious email, message or link" },
-            new[] { "suspicious_program", "A program, pop-up or file I don't recognise" },
-            new[] { "slow_or_strange", "The laptop is slow or behaving strangely" },
-            new[] { "lost_device", "The laptop was lost or stolen" },
-            new[] { "other", "Something else" },
-        };
-
-        readonly List<RadioButton> options = new List<RadioButton>();
-        readonly TextBox text = new TextBox();
-        readonly FlatButton send = new FlatButton("Send report", true);
-        readonly Label status = new Label();
-
-        public ReportDialog()
-        {
-            Text = "Report a problem";
-            Icon = Icons.Shield(Health.Protected, 32);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            AutoScaleDimensions = new SizeF(96f, 96f);
-            Font = Theme.Ui(9.75f);
-            BackColor = Color.White;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = MinimizeBox = false;
-            ShowInTaskbar = true;
-            StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(440, 470);
-
-            Label heading = new Label();
-            heading.Text = "Tell your security team";
-            heading.Font = Theme.Ui(14f, FontStyle.Bold);
-            heading.SetBounds(20, 16, 400, 28);
-            Label intro = new Label();
-            intro.Text = "Your report goes straight to the DefendNet dashboard with this laptop's name. Don't type passwords.";
-            intro.ForeColor = Theme.Muted;
-            intro.SetBounds(20, 48, 400, 38);
-
-            Label what = new Label();
-            what.Text = "What kind of problem?";
-            what.Font = Theme.Ui(9.75f, FontStyle.Bold);
-            what.SetBounds(20, 94, 400, 20);
-            for (int i = 0; i < Categories.Length; i++)
+            Palette p = Theme.P;
+            float y = body.Y;
+            for (int i = 0; i < Rows.Count; i++)
             {
-                RadioButton rb = new RadioButton();
-                rb.Text = Categories[i][1];
-                rb.Tag = Categories[i][0];
-                rb.SetBounds(22, 118 + i * 26, 400, 24);
-                rb.Checked = i == 0;
-                options.Add(rb);
+                if (i > 0) using (Pen pen = new Pen(p.Border)) g.DrawLine(pen, body.X, y, body.Right, y);
+                Ui.Text(g, Rows[i].Key, Typeface.Get(9.5f, 400), p.MutedFg, new RectangleF(body.X, y, body.Width * 0.42f, Px(36)));
+                Ui.Text(g, Rows[i].Value, Typeface.Get(9.5f, 500), p.Fg, new RectangleF(body.X + body.Width * 0.42f, y, body.Width * 0.58f, Px(36)), false, StringAlignment.Far, StringAlignment.Center);
+                y += Px(36);
             }
+        }
+    }
 
-            Label describe = new Label();
-            describe.Text = "What happened?";
-            describe.Font = Theme.Ui(9.75f, FontStyle.Bold);
-            describe.SetBounds(20, 254, 400, 20);
-            text.Multiline = true;
-            text.ScrollBars = ScrollBars.Vertical;
-            text.MaxLength = 2000;
-            text.SetBounds(20, 278, 400, 110);
+    /// <summary>Card with a short title and paragraphs or bullets.</summary>
+    public class TextCard : CardBox
+    {
+        public List<string> Lines = new List<string>();
+        public bool Bullets;
 
-            status.ForeColor = Theme.Muted;
-            status.SetBounds(20, 396, 400, 20);
+        public int PreferredHeight
+        {
+            get
+            {
+                float w = Width - Px(40) - (Bullets ? Px(18) : 0);
+                float h = HeaderHeight;
+                foreach (string line in Lines) h += Ui.Measure(line, Typeface.Get(9.75f, 400), Math.Max(50, w)).Height + Px(10);
+                return (int)h + Px(10);
+            }
+        }
 
-            send.SetBounds(220, 424, 200, 34);
-            FlatButton cancel = new FlatButton("Cancel", false);
-            cancel.SetBounds(110, 424, 100, 34);
-            cancel.Click += delegate { Close(); };
+        protected override void DrawBody(Graphics g, RectangleF body)
+        {
+            float y = body.Y;
+            float indent = Bullets ? Px(18) : 0;
+            foreach (string line in Lines)
+            {
+                float h = Ui.Measure(line, Typeface.Get(9.75f, 400), body.Width - indent).Height;
+                if (Bullets) Ui.Dot(g, Theme.P.Fg, body.X + Px(4), y + Px(9), Px(5));
+                Ui.Text(g, line, Typeface.Get(9.75f, 400), Theme.P.MutedFg, new RectangleF(body.X + indent, y, body.Width - indent, h + Px(4)), true, StringAlignment.Near, StringAlignment.Near);
+                y += h + Px(10);
+            }
+        }
+    }
+
+    /// <summary>Selectable card for a report category.</summary>
+    public class OptionTile : Surface
+    {
+        public readonly Category Category;
+        bool selected, hover;
+        public event EventHandler Picked;
+
+        public OptionTile(Category c)
+        {
+            Category = c;
+            Cursor = Cursors.Hand;
+            Height = Px(74);
+        }
+
+        public bool Selected
+        {
+            get { return selected; }
+            set { selected = value; Invalidate(); }
+        }
+
+        protected override Color Underlay { get { return Theme.P.Card; } }
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnClick(EventArgs e)
+        {
+            if (Picked != null) Picked(this, EventArgs.Empty);
+            base.OnClick(e);
+        }
+
+        protected override void Draw(Graphics g)
+        {
+            Palette p = Theme.P;
+            RectangleF r = new RectangleF(1, 1, Width - 2.5f, Height - 2.5f);
+            using (GraphicsPath path = Ui.Round(r, Px(8)))
+            {
+                using (SolidBrush b = new SolidBrush(selected ? (p.Dark ? p.Muted : Color.FromArgb(250, 250, 250)) : hover ? p.Muted : p.Card)) g.FillPath(b, path);
+                using (Pen pen = new Pen(selected ? p.Fg : p.Border, selected ? 1.75f * Theme.Scale : Math.Max(1f, Theme.Scale))) g.DrawPath(pen, path);
+            }
+            Glyph.Draw(g, Category.Glyph, new RectangleF(Px(16), Px(16), Px(20), Px(20)), p.Fg);
+            float x = Px(48);
+            float right = Width - Px(44);
+            Ui.Text(g, Category.Title, Typeface.Get(10f, 600), p.Fg, new RectangleF(x, Px(12), right - x, Px(22)));
+            Ui.Text(g, Category.Hint, Typeface.Get(8.75f, 400), p.MutedFg, new RectangleF(x, Px(34), right - x, Px(34)), true, StringAlignment.Near, StringAlignment.Near);
+            RectangleF radio = new RectangleF(Width - Px(32), Px(16), Px(18), Px(18));
+            if (selected)
+            {
+                using (SolidBrush b = new SolidBrush(p.Fg)) g.FillEllipse(b, radio);
+                Glyph.Draw(g, "check", new RectangleF(radio.X + Px(3), radio.Y + Px(3), Px(12), Px(12)), p.Card);
+            }
+            else
+            {
+                using (Pen pen = new Pen(p.Border, 1.5f * Theme.Scale)) g.DrawEllipse(pen, radio);
+            }
+        }
+    }
+
+    /// <summary>A multi-line text box in a rounded, themed frame.</summary>
+    public class TextField : Surface
+    {
+        public readonly TextBox Box = new TextBox();
+        bool focused;
+
+        public TextField()
+        {
+            Box.Multiline = true;
+            Box.BorderStyle = BorderStyle.None;
+            Box.ScrollBars = ScrollBars.None;
+            Box.MaxLength = 2000;
+            Box.Font = Typeface.Get(10f, 400);
+            Box.GotFocus += delegate { focused = true; Invalidate(); };
+            Box.LostFocus += delegate { focused = false; Invalidate(); };
+            Box.HandleCreated += delegate { Theme.Scrollbars(Box); };
+            Box.TextChanged += delegate { UpdateScrollbar(); };
+            Box.Resize += delegate { UpdateScrollbar(); };
+            Controls.Add(Box);
+            Restyle();
+        }
+
+        // A scrollbar only once the text is longer than the box.
+        void UpdateScrollbar()
+        {
+            int width = Math.Max(10, Box.Width - SystemInformation.VerticalScrollBarWidth - Px(4));
+            Size need = TextRenderer.MeasureText(Box.Text + "\nx", Box.Font, new Size(width, int.MaxValue),
+                TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl);
+            ScrollBars want = need.Height > Box.ClientSize.Height ? ScrollBars.Vertical : ScrollBars.None;
+            if (Box.ScrollBars != want) Box.ScrollBars = want;
+        }
+
+        public void Restyle()
+        {
+            Box.BackColor = Theme.P.Card;
+            Box.ForeColor = Theme.P.Fg;
+            Theme.Scrollbars(Box);
+            Invalidate();
+        }
+
+        protected override Color Underlay { get { return Theme.P.Card; } }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            Box.SetBounds(Px(14), Px(12), Width - Px(24), Height - Px(24));
+        }
+
+        protected override void Draw(Graphics g)
+        {
+            using (GraphicsPath path = Ui.Round(new RectangleF(1, 1, Width - 2.5f, Height - 2.5f), Px(8)))
+            {
+                using (SolidBrush b = new SolidBrush(Theme.P.Card)) g.FillPath(b, path);
+                using (Pen pen = new Pen(focused ? Theme.P.Fg : Theme.P.Border, focused ? 1.75f * Theme.Scale : Math.Max(1f, Theme.Scale))) g.DrawPath(pen, path);
+            }
+        }
+    }
+
+    /// <summary>Page title, description and the "Live from this laptop" badge.</summary>
+    public class PageHeader : Surface
+    {
+        public string Title, Description;
+        public Health Health = Health.Unknown;
+
+        protected override void Draw(Graphics g)
+        {
+            Palette p = Theme.P;
+            string badge = Health == Health.AgentStopped ? "Service stopped" : Health == Health.Offline ? "Offline" : "Live from this laptop";
+            Font bf = Typeface.Get(8.75f, 500);
+            float bw = Ui.Width(badge, bf) + Px(34);
+            RectangleF br = new RectangleF(Width - bw - 1, Px(6), bw, Px(28));
+            using (GraphicsPath path = Ui.Round(br, Px(14)))
+            {
+                using (SolidBrush b = new SolidBrush(p.Card)) g.FillPath(b, path);
+                using (Pen pen = new Pen(p.Border)) g.DrawPath(pen, path);
+            }
+            Ui.Dot(g, Theme.Of(Health == Health.Unknown ? Health.Protected : Health), br.X + Px(15), br.Y + br.Height / 2, Px(8));
+            Ui.Text(g, badge, bf, p.Fg, new RectangleF(br.X + Px(25), br.Y, br.Width - Px(28), br.Height));
+            float w = br.X - Px(16);
+            Ui.Text(g, Title, Typeface.Get(19f, 600), p.Fg, new RectangleF(0, 0, w, Px(36)));
+            Ui.Text(g, Description, Typeface.Get(10.25f, 400), p.MutedFg, new RectangleF(0, Px(40), Width, Px(44)), true, StringAlignment.Near, StringAlignment.Near);
+        }
+    }
+
+    // ----------------------------------------------------------------- pages
+
+    public abstract class Page : Panel
+    {
+        protected readonly PageHeader Header = new PageHeader();
+        protected Reading Last;
+        public MainWindow Host;
+
+        protected Page(string title, string description)
+        {
+            DoubleBuffered = true;
+            AutoScroll = true;
+            Header.Title = title;
+            Header.Description = description;
+            Controls.Add(Header);
+            BackColor = Theme.P.Bg;
+        }
+
+        protected static int Px(float v) { return Theme.Px(v); }
+
+        public virtual void Render(Reading r)
+        {
+            Last = r;
+            Header.Health = r == null ? Health.Unknown : r.Health;
+            Header.Invalidate();
+        }
+
+        public void Relayout()
+        {
+            if (Width <= 0) return;
+            int pad = Px(32);
+            // Width always leaves room for the scrollbar, so it appearing never pushes content sideways.
+            int w = Math.Min(Width - SystemInformation.VerticalScrollBarWidth - pad * 2, Px(1100));
+            int x = pad;
+            int y = AutoScrollPosition.Y + Px(28);
+            Header.SetBounds(x, y, w, Px(84));
+            int bottom = LayoutBody(x, y + Px(96), w);
+            AutoScrollMinSize = new Size(0, bottom - AutoScrollPosition.Y + Px(32));
+            // Re-measure now that the controls moved, or a shrink leaves a stale horizontal bar.
+            PerformLayout();
+            foreach (Control c in Controls) c.Invalidate();
+        }
+
+        protected abstract int LayoutBody(int x, int y, int w);
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            Relayout();
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Theme.Scrollbars(this);
+        }
+
+        public virtual void Restyle()
+        {
+            BackColor = Theme.P.Bg;
+            Theme.Scrollbars(this);
+            foreach (Control c in Controls) c.Invalidate();
+        }
+    }
+
+    public class StatusPage : Page
+    {
+        readonly HeroCard hero = new HeroCard();
+        readonly StatTile events = new StatTile { Label = "Events sent today", Icon = "bolt", Value = "–" };
+        readonly StatTile response = new StatTile { Label = "Server response", Icon = "gauge", Value = "–" };
+        readonly StatTile contact = new StatTile { Label = "Last contact", Icon = "clock", Value = "–" };
+        readonly StatTile detection = new StatTile { Label = "Live detection", Icon = "eye", Value = "–" };
+        readonly Timeline recent = new Timeline { Title = "Recent activity", Subtitle = "What DefendNet did on this laptop", Max = 5, LinkText = "View all" };
+        readonly FactsCard laptop = new FactsCard { Title = "This laptop", Subtitle = "How it appears to your security team" };
+
+        public StatusPage() : base("Status", "Live protection status of this laptop.")
+        {
+            Controls.AddRange(new Control[] { hero, events, response, contact, detection, recent, laptop });
+            hero.Check.Click += delegate { Host.CheckNow(); };
+            hero.Report.Click += delegate { Host.Navigate("report"); };
+            recent.LinkClicked += delegate { Host.Navigate("activity"); };
+        }
+
+        public void SetChecking(bool busy)
+        {
+            hero.Check.Enabled = !busy;
+            hero.Check.Text = busy ? "Checking..." : "Check connection";
+        }
+
+        public override void Render(Reading r)
+        {
+            base.Render(r);
+            hero.Reading = r;
+            Dictionary<string, object> d = r.Data;
+            bool on = d != null;
+            hero.Report.Enabled = on;
+            events.Value = on ? Json.Long(d, "events_today", 0).ToString("N0") : "–";
+            events.Sub = "Last hour, per minute";
+            events.Series = on ? Reading.Ints(d, "events_per_minute") : null;
+            events.SeriesColor = Theme.P.C1;
+            List<int> rtt = on ? Reading.Ints(d, "response_ms") : new List<int>();
+            response.Value = rtt.Count > 0 ? rtt[rtt.Count - 1] + " ms" : "–";
+            response.Sub = rtt.Count > 0 ? "Average " + (int)rtt.Average() + " ms"
+                : !on ? "Service stopped" : Reading.Time(d, "last_contact").HasValue ? "Measuring" : "No contact yet";
+            response.Series = rtt;
+            response.SeriesColor = Theme.P.C3;
+            contact.Value = on ? Reading.Ago(Reading.Time(d, "last_contact")) : "–";
+            contact.Sub = on ? "Checks every " + Json.Long(d, "poll_seconds", 5) + " seconds" : "Service stopped";
+            bool sysmon = on && Json.Bool(d, "sysmon_installed", false);
+            detection.Value = !on ? "Off" : sysmon ? "On" : "Partial";
+            detection.Sub = !on ? "Service stopped" : sysmon ? "Sysmon and Defender" : "Defender alerts only";
+            recent.Items = on ? Reading.Items(d, "activity") : new List<Dictionary<string, object>>();
+
+            laptop.Rows = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("Laptop name", on ? Json.Str(d, "endpoint_id", "–") : AgentInfo.DefaultEndpointId()),
+                new KeyValuePair<string, string>("Signed in as", Environment.UserName),
+                new KeyValuePair<string, string>("Server", on ? Json.Str(d, "server_url", "–").Replace("https://", "").Replace("http://", "") : "–"),
+                new KeyValuePair<string, string>("Tailscale address", on ? Json.Str(d, "tailnet_ip", "Not connected") : "–"),
+                new KeyValuePair<string, string>("Agent version", on ? Json.Str(d, "version", "–") : "–"),
+            };
+            Relayout();
+        }
+
+        protected override int LayoutBody(int x, int y, int w)
+        {
+            hero.Width = w;
+            hero.SetBounds(x, y, w, hero.PreferredHeight);
+            hero.PerformLayout();
+            y = hero.Bottom + Px(16);
+
+            int gap = Px(16);
+            int cols = w >= Px(860) ? 4 : 2;
+            int tw = (w - gap * (cols - 1)) / cols;
+            StatTile[] tiles = { events, response, contact, detection };
+            for (int i = 0; i < tiles.Length; i++)
+                tiles[i].SetBounds(x + (i % cols) * (tw + gap), y + (i / cols) * (Px(124) + gap), tw, Px(124));
+            y += (tiles.Length / cols) * (Px(124) + gap);
+
+            bool side = w >= Px(860);
+            if (side)
+            {
+                int lw = (w - gap) * 3 / 5;
+                recent.SetBounds(x, y, lw, recent.PreferredHeight);
+                laptop.SetBounds(x + lw + gap, y, w - lw - gap, laptop.PreferredHeight);
+                return Math.Max(recent.Bottom, laptop.Bottom);
+            }
+            recent.SetBounds(x, y, w, recent.PreferredHeight);
+            laptop.SetBounds(x, recent.Bottom + gap, w, laptop.PreferredHeight);
+            return laptop.Bottom;
+        }
+    }
+
+    public class ActivityPage : Page
+    {
+        readonly Timeline all = new Timeline { Title = "All activity", Subtitle = "Since the agent last started", Grouped = true };
+
+        public ActivityPage() : base("Activity", "Everything DefendNet did on this laptop: connections, problems, quarantine and your reports.")
+        {
+            Controls.Add(all);
+        }
+
+        public override void Render(Reading r)
+        {
+            base.Render(r);
+            all.Items = r.Data == null ? new List<Dictionary<string, object>>() : Reading.Items(r.Data, "activity");
+            Relayout();
+        }
+
+        protected override int LayoutBody(int x, int y, int w)
+        {
+            all.SetBounds(x, y, w, all.PreferredHeight);
+            return all.Bottom;
+        }
+    }
+
+    public class ReportPage : Page
+    {
+        readonly CardBox kind = new CardBox { Title = "What kind of problem?", Subtitle = "Pick the closest match." };
+        readonly CardBox details = new CardBox { Title = "What happened?", Subtitle = "When it started, what you saw, and anything you clicked. Don't include passwords." };
+        readonly List<OptionTile> tiles = new List<OptionTile>();
+        readonly TextField text = new TextField();
+        readonly PillButton send = new PillButton("Send report", true, "send");
+        readonly Label status = new Label();
+        string chosen = "phishing";
+
+        public ReportPage() : base("Report a problem", "Tell your security team about anything suspicious. Your report goes to the DefendNet dashboard with this laptop's name.")
+        {
+            foreach (Category c in Category.All)
+            {
+                OptionTile t = new OptionTile(c);
+                t.Selected = c.Key == chosen;
+                t.Picked += delegate(object s, EventArgs e) { Pick(((OptionTile)s).Category.Key); };
+                tiles.Add(t);
+                kind.Controls.Add(t);
+            }
+            details.Controls.Add(text);
+            status.AutoSize = false;
+            status.Font = Typeface.Get(9.5f, 500);
+            status.BackColor = Color.Transparent;
             send.Click += delegate { Send(); };
-            CancelButton = cancel;
+            text.Box.TextChanged += delegate { details.Invalidate(); };
+            Controls.AddRange(new Control[] { kind, details, send, status });
+        }
 
-            Controls.AddRange(new Control[] { heading, intro, what, describe, text, status, send, cancel });
-            foreach (RadioButton rb in options) Controls.Add(rb);
+        void Pick(string key)
+        {
+            chosen = key;
+            foreach (OptionTile t in tiles) t.Selected = t.Category.Key == key;
+        }
+
+        public override void Render(Reading r)
+        {
+            base.Render(r);
+            send.Enabled = r.Data != null && send.Text == "Send report";
+        }
+
+        public override void Restyle()
+        {
+            base.Restyle();
+            text.Restyle();
+            status.ForeColor = Theme.P.MutedFg;
+        }
+
+        void Say(string message, Color color)
+        {
+            status.Text = message;
+            status.ForeColor = color;
         }
 
         void Send()
         {
-            string category = "other";
-            foreach (RadioButton rb in options) if (rb.Checked) category = (string)rb.Tag;
-            string body = text.Text.Trim();
+            string body = text.Box.Text.Trim();
             if (body.Length < 3)
             {
-                status.ForeColor = Theme.Alert;
-                status.Text = "Please describe what happened.";
-                text.Focus();
+                Say("Please describe what happened.", Theme.P.C2);
+                text.Box.Focus();
                 return;
             }
             send.Enabled = false;
             send.Text = "Sending...";
-            status.ForeColor = Theme.Muted;
-            status.Text = "";
+            Say("", Theme.P.MutedFg);
+            string category = chosen;
             Thread t = new Thread(delegate()
             {
                 string error;
@@ -576,30 +1498,509 @@ namespace DefendNet.Tray
                 }
                 BeginInvoke(new Action(delegate
                 {
-                    if (error == null)
+                    send.Text = "Send report";
+                    send.Enabled = true;
+                    if (error != null)
                     {
-                        MessageBox.Show(this, "Thank you. Your security team has your report.", "Report sent", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        Close();
+                        Say(error, Theme.P.C2);
                         return;
                     }
-                    status.ForeColor = Theme.Alert;
-                    status.Text = error;
-                    send.Enabled = true;
-                    send.Text = "Send report";
+                    ReportStore.Add(category, body);
+                    text.Box.Text = "";
+                    Say("", Theme.P.MutedFg);
+                    Host.ReportSent();
                 }));
             });
             t.IsBackground = true;
             t.Start();
         }
+
+        protected override int LayoutBody(int x, int y, int w)
+        {
+            int gap = Px(12);
+            int cols = w >= Px(760) ? 2 : 1;
+            int inner = w - Px(40);
+            int tw = (inner - gap * (cols - 1)) / cols;
+            int rows = (tiles.Count + cols - 1) / cols;
+            for (int i = 0; i < tiles.Count; i++)
+                tiles[i].SetBounds(Px(20) + (i % cols) * (tw + gap), Px(66) + (i / cols) * (tiles[i].Height + gap), tw, tiles[i].Height);
+            kind.SetBounds(x, y, w, Px(66) + rows * (Px(74) + gap) + Px(8));
+            details.SetBounds(x, kind.Bottom + Px(16), w, Px(66) + Px(150) + Px(20));
+            text.SetBounds(Px(20), Px(66), w - Px(40), Px(150));
+            send.Width = Math.Max(send.Preferred, Px(160));
+            send.Location = new Point(x + w - send.Width, details.Bottom + Px(16));
+            status.SetBounds(x, details.Bottom + Px(16), w - send.Width - Px(16), send.Height);
+            status.TextAlign = ContentAlignment.MiddleLeft;
+            return send.Bottom;
+        }
     }
+
+    public class ReportsPage : Page
+    {
+        readonly List<ReportCard> cards = new List<ReportCard>();
+        readonly EmptyCard empty = new EmptyCard();
+
+        public ReportsPage() : base("My reports", "Reports you sent to your security team from this laptop.")
+        {
+            empty.Action.Click += delegate { Host.Navigate("report"); };
+            Controls.Add(empty);
+        }
+
+        public void Reload()
+        {
+            foreach (ReportCard c in cards) { Controls.Remove(c); c.Dispose(); }
+            cards.Clear();
+            foreach (Dictionary<string, object> r in ReportStore.Load())
+            {
+                ReportCard card = new ReportCard(r);
+                cards.Add(card);
+                Controls.Add(card);
+            }
+            empty.Visible = cards.Count == 0;
+            Relayout();
+        }
+
+        public void Highlight()
+        {
+            if (cards.Count > 0) cards[0].Fresh = true;
+        }
+
+        protected override int LayoutBody(int x, int y, int w)
+        {
+            if (cards.Count == 0)
+            {
+                empty.SetBounds(x, y, w, Px(230));
+                return empty.Bottom;
+            }
+            foreach (ReportCard c in cards)
+            {
+                c.Width = w;
+                c.SetBounds(x, y, w, c.PreferredHeight);
+                y = c.Bottom + Px(12);
+            }
+            return y;
+        }
+
+        public class ReportCard : CardBox
+        {
+            readonly Dictionary<string, object> report;
+            public bool Fresh;
+
+            public ReportCard(Dictionary<string, object> r) { report = r; }
+
+            string Body { get { return Json.Str(report, "text", ""); } }
+
+            public int PreferredHeight
+            {
+                get { return Px(64) + (int)Math.Min(Ui.Measure(Body, Typeface.Get(9.75f, 400), Math.Max(100, Width - Px(80))).Height, Px(80)) + Px(52); }
+            }
+
+            protected override void Draw(Graphics g)
+            {
+                Palette p = Theme.P;
+                Ui.Card(g, new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), Fresh ? p.Fg : p.Border);
+                Category c = Category.Find(Json.Str(report, "category", "other"));
+                RectangleF box = new RectangleF(Px(20), Px(18), Px(32), Px(32));
+                using (GraphicsPath path = Ui.Round(box, Px(8)))
+                using (SolidBrush b = new SolidBrush(p.Muted)) g.FillPath(b, path);
+                Glyph.Draw(g, c.Glyph, new RectangleF(box.X + Px(7), box.Y + Px(7), Px(18), Px(18)), p.Fg);
+                DateTime? t = Reading.Time(report, "time");
+                string when = t.HasValue ? t.Value.ToLocalTime().ToString("d MMM yyyy, HH:mm") : "";
+                float ww = Ui.Width(when, Typeface.Get(9f, 400));
+                Ui.Text(g, c.Title, Typeface.Get(10.5f, 600), p.Fg, new RectangleF(Px(64), Px(18), Width - Px(84) - ww, Px(32)));
+                Ui.Text(g, when, Typeface.Get(9f, 400), p.MutedFg, new RectangleF(Width - Px(20) - ww, Px(18), ww + 2, Px(32)));
+                float bodyH = Math.Min(Ui.Measure(Body, Typeface.Get(9.75f, 400), Width - Px(84)).Height, Px(80));
+                Ui.Text(g, Body, Typeface.Get(9.75f, 400), p.MutedFg, new RectangleF(Px(64), Px(56), Width - Px(84), bodyH + Px(4)), true, StringAlignment.Near, StringAlignment.Near);
+                string pill = "Sent to your security team";
+                Font pf = Typeface.Get(8.5f, 500);
+                RectangleF pr = new RectangleF(Px(64), Height - Px(40), Ui.Width(pill, pf) + Px(30), Px(24));
+                using (GraphicsPath path = Ui.Round(pr, Px(12)))
+                using (Pen pen = new Pen(p.Border)) g.DrawPath(pen, path);
+                Ui.Dot(g, p.C3, pr.X + Px(12), pr.Y + pr.Height / 2, Px(7));
+                Ui.Text(g, pill, pf, p.Fg, new RectangleF(pr.X + Px(21), pr.Y, pr.Width - Px(22), pr.Height));
+            }
+        }
+
+        public class EmptyCard : CardBox
+        {
+            public readonly PillButton Action = new PillButton("Report a problem", true, "flag");
+
+            public EmptyCard() { Controls.Add(Action); }
+
+            protected override void OnLayout(LayoutEventArgs e)
+            {
+                base.OnLayout(e);
+                Action.Width = Math.Max(Action.Preferred, Px(170));
+                Action.Location = new Point((Width - Action.Width) / 2, Px(160));
+                Action.On = Theme.P.Card;
+            }
+
+            protected override void Draw(Graphics g)
+            {
+                Palette p = Theme.P;
+                Ui.Card(g, new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), p.Border);
+                Glyph.Draw(g, "list", new RectangleF(Width / 2f - Px(14), Px(36), Px(28), Px(28)), p.MutedFg);
+                Ui.Text(g, "No reports yet", Typeface.Get(12f, 600), p.Fg, new RectangleF(0, Px(76), Width, Px(26)), false, StringAlignment.Center, StringAlignment.Center);
+                Ui.Text(g, "Reports you send from this laptop appear here.", Typeface.Get(9.75f, 400), p.MutedFg, new RectangleF(0, Px(106), Width, Px(24)), false, StringAlignment.Center, StringAlignment.Center);
+            }
+        }
+    }
+
+    public class AboutPage : Page
+    {
+        readonly FactsCard facts = new FactsCard { Title = "This laptop" };
+        readonly TextCard does = new TextCard { Title = "What DefendNet does here", Bullets = true };
+        readonly TextCard quarantine = new TextCard { Title = "If this laptop is quarantined" };
+        readonly TextCard help = new TextCard { Title = "Need help?" };
+
+        public AboutPage() : base("About", "What the DefendNet agent does on this laptop, and what it collects.")
+        {
+            does.Lines = new List<string>
+            {
+                "Checks in with your company's DefendNet server every few seconds, so the security team can see this laptop is online and protected.",
+                "Forwards security events from Windows: programs started, network connections, file and registry changes (from Microsoft Sysmon) and threats found by Microsoft Defender.",
+                "Records which programs run and where they connect, not the contents of your files, emails or messages, and never your passwords.",
+                "Lets the security team quarantine this laptop if it is attacked.",
+            };
+            quarantine.Lines = new List<string>
+            {
+                "Connections from this laptop to other company devices are blocked so an attack cannot spread. The internet and the connection to DefendNet keep working.",
+                "The status page shows the reason your security team gave. The quarantine is lifted from the dashboard; you don't need to do anything on the laptop.",
+            };
+            help.Lines = new List<string>
+            {
+                "Contact your IT or security team. Use Report a problem to send them details straight from this laptop.",
+                "Closing this window keeps protection running. Hiding the tray icon does too; it comes back the next time you sign in.",
+            };
+            Controls.AddRange(new Control[] { facts, does, quarantine, help });
+        }
+
+        public override void Render(Reading r)
+        {
+            base.Render(r);
+            Dictionary<string, object> d = r.Data;
+            bool on = d != null;
+            facts.Rows = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("Laptop name", on ? Json.Str(d, "endpoint_id", "–") : AgentInfo.DefaultEndpointId()),
+                new KeyValuePair<string, string>("Signed in as", Environment.UserName),
+                new KeyValuePair<string, string>("Server", on ? Json.Str(d, "server_url", "–") : "–"),
+                new KeyValuePair<string, string>("Agent", on ? "DefendNet Agent " + Json.Str(d, "version", "") : "Not running"),
+                new KeyValuePair<string, string>("Live detection", on && Json.Bool(d, "sysmon_installed", false) ? "Sysmon and Defender" : "Defender only"),
+                new KeyValuePair<string, string>("Windows", AgentInfo.WindowsName()),
+            };
+            Relayout();
+        }
+
+        protected override int LayoutBody(int x, int y, int w)
+        {
+            int gap = Px(16);
+            if (w >= Px(860))
+            {
+                int lw = (w - gap) / 2;
+                does.Width = quarantine.Width = help.Width = w - lw - gap;
+                facts.SetBounds(x, y, lw, facts.PreferredHeight);
+                does.SetBounds(x + lw + gap, y, w - lw - gap, does.PreferredHeight);
+                quarantine.SetBounds(x, facts.Bottom + gap, lw, 0);
+                quarantine.Width = lw;
+                quarantine.Height = quarantine.PreferredHeight;
+                help.SetBounds(x + lw + gap, does.Bottom + gap, w - lw - gap, help.PreferredHeight);
+                return Math.Max(quarantine.Bottom, help.Bottom);
+            }
+            does.Width = quarantine.Width = help.Width = w;
+            facts.SetBounds(x, y, w, facts.PreferredHeight);
+            does.SetBounds(x, facts.Bottom + gap, w, does.PreferredHeight);
+            quarantine.SetBounds(x, does.Bottom + gap, w, quarantine.PreferredHeight);
+            help.SetBounds(x, quarantine.Bottom + gap, w, help.PreferredHeight);
+            return help.Bottom;
+        }
+    }
+
+    // --------------------------------------------------------------- sidebar
+
+    /// <summary>The website's black, collapsible sidebar.</summary>
+    public class NavBar : Surface
+    {
+        public class Item { public string Key, Label, Glyph, Group; }
+
+        public static readonly Item[] Items =
+        {
+            new Item { Key = "status", Label = "Status", Glyph = "shield", Group = "Protection" },
+            new Item { Key = "activity", Label = "Activity", Glyph = "pulse", Group = "Protection" },
+            new Item { Key = "report", Label = "Report a problem", Glyph = "flag", Group = "Help" },
+            new Item { Key = "reports", Label = "My reports", Glyph = "list", Group = "Help" },
+            new Item { Key = "about", Label = "About", Glyph = "info", Group = "Help" },
+        };
+
+        public string Active = "status";
+        public Health Health = Health.Unknown;
+        public string HealthText = "Connecting";
+        public event Action<string> Navigate;
+        public event EventHandler Toggled;
+        string hover;
+        bool collapsed;
+        readonly System.Windows.Forms.Timer anim = new System.Windows.Forms.Timer();
+        int target;
+
+        public int Expanded { get { return Px(232); } }
+        public int Narrow { get { return Px(68); } }
+
+        public NavBar()
+        {
+            Width = Expanded;
+            target = Width;
+            anim.Interval = 12;
+            anim.Tick += delegate
+            {
+                int step = Math.Max(Px(12), Math.Abs(target - Width) / 3);
+                Width = Width < target ? Math.Min(target, Width + step) : Math.Max(target, Width - step);
+                if (Width == target) anim.Stop();
+            };
+        }
+
+        public bool Collapsed
+        {
+            get { return collapsed; }
+            set
+            {
+                collapsed = value;
+                target = value ? Narrow : Expanded;
+                anim.Start();
+                if (Toggled != null) Toggled(this, EventArgs.Empty);
+            }
+        }
+
+        protected override Color Underlay { get { return Theme.P.Nav; } }
+        bool Labels { get { return Width > Px(150); } }
+
+        Dictionary<string, RectangleF> Hits()
+        {
+            Dictionary<string, RectangleF> hits = new Dictionary<string, RectangleF>();
+            float y = Px(76);
+            string group = null;
+            foreach (Item it in Items)
+            {
+                if (it.Group != group)
+                {
+                    y += group == null ? Px(8) : Px(18);
+                    if (Labels) y += Px(24);
+                    group = it.Group;
+                }
+                hits[it.Key] = new RectangleF(Px(10), y, Width - Px(20), Px(40));
+                y += Px(44);
+            }
+            hits["toggle"] = new RectangleF(Px(10), Height - Px(56), Width - Px(20), Px(40));
+            return hits;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            string h = null;
+            foreach (KeyValuePair<string, RectangleF> kv in Hits()) if (kv.Value.Contains(e.Location)) h = kv.Key;
+            if (h != hover) { hover = h; Cursor = h == null ? Cursors.Default : Cursors.Hand; Invalidate(); }
+            base.OnMouseMove(e);
+        }
+
+        protected override void OnMouseLeave(EventArgs e) { hover = null; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            foreach (KeyValuePair<string, RectangleF> kv in Hits())
+            {
+                if (!kv.Value.Contains(e.Location)) continue;
+                if (kv.Key == "toggle") Collapsed = !Collapsed;
+                else if (Navigate != null) Navigate(kv.Key);
+            }
+            base.OnMouseClick(e);
+        }
+
+        protected override void Draw(Graphics g)
+        {
+            Palette p = Theme.P;
+            // brand
+            Glyph.Draw(g, "shield-check", new RectangleF(Px(22), Px(24), Px(24), Px(24)), p.NavAccent);
+            if (Labels)
+            {
+                Ui.Text(g, "DefendNet", Typeface.Get(12.5f, 600), p.NavAccent, new RectangleF(Px(56), Px(18), Width - Px(60), Px(22)));
+                Ui.Text(g, "Laptop agent", Typeface.Get(8.5f, 400), p.NavMuted, new RectangleF(Px(56), Px(39), Width - Px(60), Px(16)));
+            }
+            using (Pen line = new Pen(p.NavActive)) g.DrawLine(line, Px(14), Px(70), Width - Px(14), Px(70));
+
+            Dictionary<string, RectangleF> hits = Hits();
+            string group = null;
+            foreach (Item it in Items)
+            {
+                RectangleF r = hits[it.Key];
+                if (it.Group != group)
+                {
+                    if (Labels) Ui.Text(g, it.Group.ToUpperInvariant(), Typeface.Get(7.75f, 600), p.NavMuted, new RectangleF(Px(18), r.Y - Px(26), Width - Px(30), Px(20)));
+                    group = it.Group;
+                }
+                bool active = it.Key == Active;
+                if (active || hover == it.Key)
+                    using (GraphicsPath path = Ui.Round(r, Px(8)))
+                    using (SolidBrush b = new SolidBrush(active ? p.NavActive : Color.FromArgb(p.Dark ? 18 : 22, 255, 255, 255))) g.FillPath(b, path);
+                if (active)
+                    using (SolidBrush b = new SolidBrush(p.NavAccent)) g.FillRectangle(b, r.X, r.Y + Px(10), Px(3), r.Height - Px(20));
+                Color c = active ? p.NavAccent : p.NavFg;
+                Glyph.Draw(g, it.Glyph, new RectangleF(r.X + Px(14), r.Y + Px(11), Px(18), Px(18)), c);
+                if (Labels) Ui.Text(g, it.Label, Typeface.Get(10f, active ? 500 : 400), c, new RectangleF(r.X + Px(44), r.Y, r.Width - Px(48), r.Height));
+            }
+
+            // status chip above the toggle
+            float sy = Height - Px(112);
+            if (Labels)
+            {
+                RectangleF chip = new RectangleF(Px(14), sy, Width - Px(28), Px(44));
+                using (GraphicsPath path = Ui.Round(chip, Px(8)))
+                using (Pen pen = new Pen(p.NavActive)) g.DrawPath(pen, path);
+                Ui.Dot(g, Theme.Of(Health), chip.X + Px(18), chip.Y + chip.Height / 2, Px(9));
+                Ui.Text(g, HealthText, Typeface.Get(9f, 500), p.NavAccent, new RectangleF(chip.X + Px(32), chip.Y, chip.Width - Px(38), chip.Height));
+            }
+            else
+            {
+                Ui.Dot(g, Theme.Of(Health), Width / 2f, sy + Px(22), Px(10));
+            }
+
+            RectangleF t = hits["toggle"];
+            if (hover == "toggle")
+                using (GraphicsPath path = Ui.Round(t, Px(8)))
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(22, 255, 255, 255))) g.FillPath(b, path);
+            Glyph.Draw(g, "panel", new RectangleF(t.X + Px(14), t.Y + Px(11), Px(18), Px(18)), p.NavFg);
+            if (Labels) Ui.Text(g, "Collapse", Typeface.Get(9.5f, 400), p.NavFg, new RectangleF(t.X + Px(44), t.Y, t.Width - Px(48), t.Height));
+        }
+    }
+
+    // ---------------------------------------------------------------- window
+
+    public class MainWindow : Form
+    {
+        readonly NavBar nav = new NavBar();
+        readonly Panel host = new Panel();
+        readonly Dictionary<string, Page> pages = new Dictionary<string, Page>();
+        readonly StatusPage status = new StatusPage();
+        readonly ReportsPage reports = new ReportsPage();
+        public event EventHandler CheckRequested;
+        Reading last;
+
+        public MainWindow()
+        {
+            Text = "DefendNet";
+            Icon = Icons.Shield(Health.Unknown, 32);
+            AutoScaleMode = AutoScaleMode.None;
+            Font = Typeface.Get(9.75f, 400);
+            StartPosition = FormStartPosition.CenterScreen;
+            ClientSize = new Size(Theme.Px(1080), Theme.Px(720));
+            MinimumSize = new Size(Theme.Px(760), Theme.Px(560));
+            Rectangle area = Screen.PrimaryScreen.WorkingArea;
+            if (Width > area.Width || Height > area.Height) Size = new Size(Math.Min(Width, area.Width), Math.Min(Height, area.Height));
+
+            pages["status"] = status;
+            pages["activity"] = new ActivityPage();
+            pages["report"] = new ReportPage();
+            pages["reports"] = reports;
+            pages["about"] = new AboutPage();
+            host.Dock = DockStyle.Fill;
+            foreach (Page p in pages.Values)
+            {
+                p.Host = this;
+                p.Dock = DockStyle.Fill;
+                p.Visible = false;
+                host.Controls.Add(p);
+            }
+            nav.Dock = DockStyle.Left;
+            Controls.Add(host);
+            Controls.Add(nav);
+            nav.Navigate += Navigate;
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\DefendNet"))
+                    if (k != null && k.GetValue("NavCollapsed") is int && (int)k.GetValue("NavCollapsed") == 1) nav.Collapsed = true;
+            }
+            catch (Exception) { }
+            nav.Toggled += delegate
+            {
+                try
+                {
+                    using (RegistryKey k = Registry.CurrentUser.CreateSubKey(@"Software\DefendNet")) k.SetValue("NavCollapsed", nav.Collapsed ? 1 : 0, RegistryValueKind.DWord);
+                }
+                catch (Exception) { }
+            };
+            Theme.Changed += delegate { if (!IsDisposed) BeginInvoke(new Action(Restyle)); };
+            reports.Reload();
+            Restyle();
+            Navigate("status");
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Theme.TitleBar(this);
+        }
+
+        void Restyle()
+        {
+            BackColor = host.BackColor = Theme.P.Bg;
+            Theme.TitleBar(this);
+            nav.Invalidate();
+            foreach (Page p in pages.Values) p.Restyle();
+            if (last != null) Render(last);
+        }
+
+        public void Navigate(string key)
+        {
+            if (!pages.ContainsKey(key)) return;
+            nav.Active = key;
+            nav.Invalidate();
+            foreach (KeyValuePair<string, Page> kv in pages) kv.Value.Visible = kv.Key == key;
+            pages[key].Relayout();
+            if (key == "reports") reports.Reload();
+        }
+
+        public void CheckNow()
+        {
+            if (CheckRequested != null) CheckRequested(this, EventArgs.Empty);
+        }
+
+        public void SetChecking(bool busy) { status.SetChecking(busy); }
+
+        public void ReportSent()
+        {
+            Navigate("reports");
+            reports.Highlight();
+        }
+
+        public void Render(Reading r)
+        {
+            last = r;
+            Icon = Icons.Shield(r.Health, 32);
+            nav.Health = r.Health;
+            nav.HealthText = r.Health == Health.Protected ? "Protected" : r.Health == Health.Quarantined ? "Quarantined"
+                : r.Health == Health.Offline ? "Offline" : r.Health == Health.Degraded ? "Needs attention"
+                : r.Health == Health.AgentStopped ? "Not running" : "Connecting";
+            nav.Invalidate();
+            foreach (Page p in pages.Values) p.Render(r);
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+                Hide();
+            }
+            base.OnFormClosing(e);
+        }
+    }
+
+    // ------------------------------------------------------------------ tray
 
     public class TrayContext : ApplicationContext
     {
         readonly NotifyIcon tray = new NotifyIcon();
-        readonly StatusWindow window = new StatusWindow();
+        readonly MainWindow window = new MainWindow();
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
         readonly Dictionary<Health, Icon> iconCache = new Dictionary<Health, Icon>();
-        Reading current;
         Health? announced;
         DateTime offlineSinceUtc = DateTime.MaxValue;
         int busy;
@@ -607,11 +2008,11 @@ namespace DefendNet.Tray
         public TrayContext(bool show)
         {
             ContextMenuStrip menu = new ContextMenuStrip();
-            ToolStripMenuItem open = new ToolStripMenuItem("Open DefendNet", null, delegate { ShowWindow(); });
+            ToolStripMenuItem open = new ToolStripMenuItem("Open DefendNet", null, delegate { ShowWindow("status"); });
             open.Font = new Font(open.Font, FontStyle.Bold);
             menu.Items.Add(open);
-            menu.Items.Add("Check connection", null, delegate { Check(); });
-            menu.Items.Add("Report a problem...", null, delegate { OpenReport(); });
+            menu.Items.Add("Check connection", null, delegate { ShowWindow("status"); Check(); });
+            menu.Items.Add("Report a problem...", null, delegate { ShowWindow("report"); });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Hide this icon", null, delegate { Quit(); });
 
@@ -619,20 +2020,18 @@ namespace DefendNet.Tray
             tray.Icon = IconFor(Health.Unknown);
             tray.Text = "DefendNet";
             tray.Visible = true;
-            tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ShowWindow(); };
-            tray.BalloonTipClicked += delegate { ShowWindow(); };
+            tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) ShowWindow(null); };
+            tray.BalloonTipClicked += delegate { ShowWindow("status"); };
 
             window.CheckRequested += delegate { Check(); };
-            window.ReportRequested += delegate { OpenReport(); };
             window.Render(Reading.From(null));
-            window.CreateControl();
-            IntPtr force = window.Handle; // create the handle so BeginInvoke works while hidden
+            IntPtr force = window.Handle; // so BeginInvoke works while hidden
 
             timer.Interval = 3000;
             timer.Tick += delegate { Refresh(false); };
             timer.Start();
             Refresh(false);
-            if (show) ShowWindow();
+            if (show) ShowWindow("status");
         }
 
         Icon IconFor(Health h)
@@ -646,8 +2045,9 @@ namespace DefendNet.Tray
             return icon;
         }
 
-        public void ShowWindow()
+        public void ShowWindow(string page)
         {
+            if (page != null) window.Navigate(page);
             window.Show();
             if (window.WindowState == FormWindowState.Minimized) window.WindowState = FormWindowState.Normal;
             window.Activate();
@@ -656,18 +2056,8 @@ namespace DefendNet.Tray
 
         void Check()
         {
-            ShowWindow();
-            window.SetBusy(true);
+            window.SetChecking(true);
             Refresh(true);
-        }
-
-        void OpenReport()
-        {
-            foreach (Form f in Application.OpenForms)
-            {
-                if (f is ReportDialog) { f.Activate(); return; }
-            }
-            new ReportDialog().Show();
         }
 
         void Refresh(bool check)
@@ -688,8 +2078,7 @@ namespace DefendNet.Tray
 
         void Apply(Reading r, bool afterCheck)
         {
-            current = r;
-            if (afterCheck) window.SetBusy(false);
+            if (afterCheck) window.SetChecking(false);
             tray.Icon = IconFor(r.Health);
             string tip = "DefendNet: " + r.Title;
             tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
@@ -748,16 +2137,17 @@ namespace DefendNet.Tray
             // Open the window the first time each user signs in after install, so they see what was added.
             try
             {
-                using (Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\DefendNet"))
+                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\DefendNet"))
                 {
                     if (key.GetValue("TrayIntroduced") == null)
                     {
                         show = true;
-                        key.SetValue("TrayIntroduced", 1, Microsoft.Win32.RegistryValueKind.DWord);
+                        key.SetValue("TrayIntroduced", 1, RegistryValueKind.DWord);
                     }
                 }
             }
             catch (Exception) { }
+
             bool created;
             using (Mutex single = new Mutex(true, @"Local\DefendNetTray", out created))
             using (EventWaitHandle showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\DefendNetTrayShow"))
@@ -769,6 +2159,8 @@ namespace DefendNet.Tray
                 }
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
+                Typeface.Load();
+                Theme.Init();
                 TrayContext context = new TrayContext(show);
                 SynchronizationContext ui = SynchronizationContext.Current;
                 Thread listener = new Thread(delegate()
@@ -776,7 +2168,7 @@ namespace DefendNet.Tray
                     while (true)
                     {
                         showSignal.WaitOne();
-                        if (ui != null) ui.Post(delegate { context.ShowWindow(); }, null);
+                        if (ui != null) ui.Post(delegate { context.ShowWindow(null); }, null);
                     }
                 });
                 listener.IsBackground = true;

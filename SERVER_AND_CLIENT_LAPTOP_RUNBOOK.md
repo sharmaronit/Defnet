@@ -106,13 +106,13 @@ This writes `tools\agent\dist\DefendNetSetup.exe` (about 90 KB), prefilled with 
 | Update | run a newer `DefendNetSetup.exe`; settings and laptop name are kept |
 | Uninstall | **Settings → Apps → DefendNet Agent**, or `DefendNetSetup.exe /uninstall [/quiet]`. It removes any quarantine rules, the service, and the saved key. Sysmon stays. |
 
-**What the laptop user sees: the DefendNet tray app.** Setup also installs `DefendNetTray.exe`, which starts at every sign-in and puts a shield icon next to the clock. The coloured dot on the icon shows the status: teal protected, amber not connected, red quarantined or service stopped. Clicking the icon opens a status window with:
+**What the laptop user sees: the DefendNet tray app.** Setup also installs `DefendNetTray.exe`, which starts at every sign-in and puts a shield icon next to the clock. The coloured dot on the icon shows the status: teal protected, amber not connected, red quarantined or service stopped. Clicking the icon opens the DefendNet app. It is styled like the website (same IBM Plex Sans font, colours and black sidebar), follows the Windows light or dark setting, and has these pages:
 
-- the status in plain words (for example *Quarantined by your security team: connections to other company devices are blocked, the internet still works, contact IT*);
-- laptop name, server, Tailscale address, last contact, whether live detection (Sysmon) is on, and events sent today;
-- **Check connection**, which makes the agent contact the server immediately;
-- **Report a problem**: the user picks a category (suspicious email or link, unknown program or pop-up, slow or strange laptop, lost or stolen, other) and describes it. The report appears on the dashboard's Endpoints page as *Reported by laptop user*, with the laptop name and the Windows user;
-- recent activity (connected, problems, quarantine applied or lifted, reports sent).
+- **Status**: the status in plain words (for example *Quarantined by your security team: connections to other company devices are blocked, the internet still works, contact IT*), with the reason and who quarantined it when the security team gave one. Below that are tiles for events sent today (with a per-minute sparkline for the last hour), server response time (with a sparkline), last contact and live detection, followed by recent activity and the laptop's name, server and Tailscale address. **Check connection** makes the agent contact the server immediately.
+- **Activity**: everything the agent did since it started (connected, lost contact, quarantine applied or lifted, reports sent), grouped by day.
+- **Report a problem**: the user picks a category (suspicious email or link, unknown program or pop-up, laptop acting strangely, lost or stolen, something else) and describes it. The report appears on the dashboard's Endpoints page as *Reported by laptop user*, with the laptop name and the Windows user.
+- **My reports**: the reports this Windows user sent from this laptop (kept only on the laptop, in `%LOCALAPPDATA%\DefendNet\reports.json`).
+- **About**: what the agent collects and what quarantine means, plus the agent and Windows versions.
 
 The app also shows a Windows notification when the laptop is quarantined or released, or has been offline for more than 90 seconds. It opens by itself the first time each user signs in after install. Closing the window or hiding the icon does not stop protection: the service keeps running. The app talks to the service over a local pipe and never sees the telemetry key.
 

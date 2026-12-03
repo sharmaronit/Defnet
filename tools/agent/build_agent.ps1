@@ -62,6 +62,9 @@ $trayExe = Join-Path $obj 'DefendNetTray.exe'
 & $csc /nologo /target:winexe /platform:anycpu /optimize+ /define:TRAY /main:DefendNet.Tray.Program `
     "/win32manifest:$(Join-Path $src 'tray.manifest')" "/out:$trayExe" @refs `
     "/r:$(Join-Path $fw 'System.Windows.Forms.dll')" "/r:$(Join-Path $fw 'System.Drawing.dll')" `
+    "/resource:$(Join-Path $PSScriptRoot 'fonts\IBMPlexSans-400.ttf'),IBMPlexSans-400.ttf" `
+    "/resource:$(Join-Path $PSScriptRoot 'fonts\IBMPlexSans-500.ttf'),IBMPlexSans-500.ttf" `
+    "/resource:$(Join-Path $PSScriptRoot 'fonts\IBMPlexSans-600.ttf'),IBMPlexSans-600.ttf" `
     (Join-Path $src 'Agent.cs') (Join-Path $src 'Tray.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Tray app compile failed' }
 

@@ -91,6 +91,26 @@ namespace DefendNet.Agent
         }
 
         /// <summary>Lowercase computer name with only [a-z0-9_.-], as the heartbeat agents use.</summary>
+        /// <summary>"Windows 11 Home Single Language 24H2 (build 26100)". Environment.OSVersion
+        /// reports 6.2 to programs without a Windows 10 manifest, so read the registry.</summary>
+        public static string WindowsName()
+        {
+            try
+            {
+                using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
+                {
+                    string product = Convert.ToString(k.GetValue("ProductName", "Windows"));
+                    string build = Convert.ToString(k.GetValue("CurrentBuild", ""));
+                    string release = Convert.ToString(k.GetValue("DisplayVersion", k.GetValue("ReleaseId", "")));
+                    int n;
+                    // Windows 11 still says "Windows 10" in ProductName.
+                    if (int.TryParse(build, out n) && n >= 22000) product = product.Replace("Windows 10", "Windows 11");
+                    return (product + " " + release).Trim() + (build.Length > 0 ? " (build " + build + ")" : "");
+                }
+            }
+            catch (Exception) { return "Windows " + Environment.OSVersion.Version; }
+        }
+
         public static string DefaultEndpointId()
         {
             string id = Regex.Replace(Environment.MachineName.ToLowerInvariant(), "[^a-z0-9_.-]", "-").Trim('-');
@@ -640,6 +660,25 @@ namespace DefendNet.Agent
         static int eventsToday;
         static DateTime eventsDay = DateTime.Now.Date;
         public static int Cycles;
+        // Sparklines for the tray app: events per minute and server response times.
+        static readonly Dictionary<long, int> EventsByMinute = new Dictionary<long, int>();
+        static readonly List<int> ResponseMs = new List<int>();
+        static Dictionary<string, object> lastCommand;
+
+        static long MinuteNow { get { return DateTime.UtcNow.Ticks / TimeSpan.TicksPerMinute; } }
+
+        /// <summary>A quarantine or restore from the dashboard, with the reason the team gave.</summary>
+        public static void Command(string action, string reason, string requestedBy)
+        {
+            lock (Gate)
+            {
+                lastCommand = new Dictionary<string, object>();
+                lastCommand["action"] = action;
+                lastCommand["reason"] = reason;
+                lastCommand["requested_by"] = requestedBy;
+                lastCommand["time"] = DateTime.UtcNow.ToString("o");
+            }
+        }
 
         public static void Note(string kind, string text)
         {
@@ -654,13 +693,15 @@ namespace DefendNet.Agent
             }
         }
 
-        /// <summary>The server accepted a heartbeat.</summary>
-        public static void Contact()
+        /// <summary>The server accepted a heartbeat after <paramref name="ms"/> milliseconds.</summary>
+        public static void Contact(int ms)
         {
             lock (Gate)
             {
                 if (!lastContactUtc.HasValue) Note("ok", "Connected to the DefendNet server");
                 lastContactUtc = DateTime.UtcNow;
+                ResponseMs.Add(ms);
+                if (ResponseMs.Count > 60) ResponseMs.RemoveAt(0);
             }
         }
 
@@ -701,6 +742,11 @@ namespace DefendNet.Agent
             {
                 if (DateTime.Now.Date != eventsDay) { eventsDay = DateTime.Now.Date; eventsToday = 0; }
                 eventsToday += count;
+                long m = MinuteNow;
+                int current;
+                EventsByMinute.TryGetValue(m, out current);
+                EventsByMinute[m] = current + count;
+                foreach (long old in EventsByMinute.Keys.Where(k => k < m - 60).ToList()) EventsByMinute.Remove(old);
             }
         }
 
@@ -715,6 +761,17 @@ namespace DefendNet.Agent
                 d["events_today"] = DateTime.Now.Date == eventsDay ? eventsToday : 0;
                 d["activity"] = Activity.ToList();
                 d["cycles"] = Cycles;
+                long now = MinuteNow;
+                List<int> perMinute = new List<int>();
+                for (long m = now - 59; m <= now; m++)
+                {
+                    int c;
+                    EventsByMinute.TryGetValue(m, out c);
+                    perMinute.Add(c);
+                }
+                d["events_per_minute"] = perMinute;
+                d["response_ms"] = ResponseMs.ToList();
+                d["last_command"] = lastCommand;
                 return d;
             }
         }
@@ -1061,12 +1118,13 @@ namespace DefendNet.Agent
             payload["ip_address"] = primary.Length > 0 ? primary : tailnet;
             payload["topology"] = cfg.Topology;
             payload["agent_version"] = "windows-agent-" + AgentInfo.Version;
-            payload["platform"] = "Windows " + Environment.OSVersion.Version;
+            payload["platform"] = AgentInfo.WindowsName();
             payload["quarantined"] = Quarantined;
             payload["last_error"] = lastError.Length > 0 ? lastError : null;
             payload["metadata"] = metadata;
+            Stopwatch timer = Stopwatch.StartNew();
             api.Send("POST", "/endpoints/heartbeat", payload);
-            Status.Contact();
+            Status.Contact((int)timer.ElapsedMilliseconds);
             Status.Quarantined(Quarantined);
         }
 
@@ -1096,6 +1154,7 @@ namespace DefendNet.Agent
                 if (command == null) continue;
                 string commandId = Json.Str(command, "command_id", "");
                 string action = Json.Str(command, "action", "");
+                Status.Command(action, Json.Str(command, "reason", null), Json.Str(command, "requested_by", null));
                 if (commandId.Length == 0) continue;
 
                 Dictionary<string, object> result = new Dictionary<string, object>();
