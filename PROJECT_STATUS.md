@@ -1,0 +1,92 @@
+# DefendNet: project status and next steps
+
+_Last updated: 2026-12-03. Update this file at the end of every working session._
+
+## What DefendNet is
+
+A security platform for a small company with laptops on different networks.
+
+- **Modelling side.** A company network is loaded as a graph of machines, connections and known vulnerabilities (CVEs). An attacker AI and a defender AI, trained with multi-agent reinforcement learning on a graph neural network, play against each other on it. From that the platform works out real attack paths, exposure, and which patches remove the most risk for the effort.
+- **Live side.** A Windows agent on each company laptop reports security events (Sysmon, Microsoft Defender) to an office server. Analysts see them on the website and can quarantine a laptop with one click. The laptop user has a desktop app showing protection status and a form to report problems.
+
+## How it runs
+
+| Piece | Where | Notes |
+|---|---|---|
+| Backend API | `web/backend/server.py`, `web/backend/database.py` (SQLite `web/backend/defendnet.db`) | FastAPI on port **8010** |
+| Website | `web/` (React, TanStack routes in `web/src/routes`) | port **5173**; synced with Lovable |
+| Start both | `powershell -ExecutionPolicy Bypass -File .\run.ps1` | uses `.runtime-python310\python.exe` |
+| AI, simulation and analysis | `src/` (`graph`, `envs`, `models`, `training`, `analysis`, `simulator`) | trained models in `checkpoints/` |
+| Laptop agent, app and installer | `tools/agent/` (C# 5, built by `tools\agent\build_agent.ps1`) | output in git-ignored `tools/agent/dist/` |
+| Office server on Tailscale | `tools/tailscale/setup_office_server.ps1` (`-BuildBundles`, `-Stop`) | serves `https://<pc>.<tailnet>.ts.net`, tailnet-only |
+| Older Sysmon forwarder and heartbeat scripts | `tools/sysmon/`, `tools/endpoint_heartbeat/` | same quarantine behaviour as the agent |
+| Step-by-step operations guide | `SERVER_AND_CLIENT_LAPTOP_RUNBOOK.md` | install, update, quarantine, troubleshooting |
+
+Website pages: Overview, Topology (digital twin), Simulation (attack replay), Exposure, Patches (impact vs effort, what-if curves), Benchmark (proof page), Telemetry (laptops, events, quarantine).
+
+**Secrets and private settings (never commit or print):**
+- `.defendnet-secrets.cmd`: telemetry key (laptops), response key (quarantine, remove laptop), other API keys. Loaded by `tools\load_secrets.ps1`.
+- `.defendnet-server-url`: this office PC's Tailscale HTTPS address.
+- `tools/agent/dist/DefendNetSetup.exe`: has the telemetry key inside. Share only with company laptops.
+
+## How the live side works
+
+1. **Tailscale** puts the office PC and every laptop on one private network, so laptops can be anywhere. `tailscale serve` publishes the backend at the office PC's `https://….ts.net` address, reachable only inside the tailnet.
+2. **DefendNet Agent** (Windows service, `tools/agent/src/Agent.cs`). Every few seconds it:
+   - sends a heartbeat;
+   - forwards new Sysmon and Defender events (it remembers its place, so nothing is lost while offline);
+   - asks for pending commands.
+3. **Quarantine.** An analyst clicks Quarantine and gives a reason. On the next check the agent adds firewall rules that block the laptop from private-network devices, while keeping the internet and the DefendNet server reachable. It then acknowledges the command. Restore removes the rules.
+4. **DefendNet app** (`tools/agent/src/Tray.cs`). It sits next to the clock and talks to the service over a local named pipe; it never sees the key. It's styled like the website, with IBM Plex Sans and Windows light/dark, and has five pages:
+   - **Status:** status card with the quarantine reason, plus tiles with sparklines.
+   - **Activity:** timeline grouped by day.
+   - **Report a problem:** form that sends to the dashboard as a "user report".
+   - **My reports:** reports sent from this laptop.
+   - **About.**
+5. **Setup** (`tools/agent/src/Setup.cs`): one exe with the server address and key inside.
+   - Options: `/quiet`, `/uninstall`, `/check`, `/server=`, `/key=`, `/name=`, `/sysmon`.
+   - Exit codes: 0 ok, 1 failed, 2 bad arguments, 3 server or key rejected, 4 another setup already running.
+   - Logs to `C:\ProgramData\DefendNet\Agent\logs\setup.log`; the agent logs to `agent.log` in the same folder.
+6. **Removing a laptop:** `DELETE /api/endpoints/{id}` with the response key. Refused while the laptop is quarantined.
+
+## Current state (2026-12-03)
+
+**Done and verified on the office PC:**
+- Tailscale installed and signed in; `tailscale serve` live, and HTTPS health check passes over the tailnet address.
+- Agent install and update, Sysmon and Defender forwarding, a real quarantine and restore, user reports reaching the dashboard.
+- One-setup-at-a-time lock (exit 4), step-by-step setup log, app reopening after a quiet update.
+- App redesign (website style) and smooth animations. A refresh is about 1.5 ms (was 38 ms); the sidebar slides at about 50 fps.
+- Test laptop `agent-test-pc` and its test reports deleted. Only the office PC is registered.
+- The office PC's own agent intentionally talks to `http://127.0.0.1:8010`. The laptop installer in `dist/` points at the Tailscale address.
+- All Python tests pass: `.runtime-python310\python.exe -m unittest discover -s tests -t .`
+
+**Not verified yet:**
+- A real second laptop over Tailscale (install, events, report, quarantine and restore).
+- The one-off agent service crash on 2026-12-03 at 22:52 has no known cause. Windows logged no error, so it was probably ended from outside. Crashes are now logged as `[CRASH]` lines in `agent.log`; check there if it happens again.
+- App text size on a real 150% display (only simulated).
+
+## Next steps (in order)
+
+1. **First real laptop over Tailscale.** On the laptop:
+   - install Tailscale and sign in with the same account;
+   - run the current `tools\agent\dist\DefendNetSetup.exe`.
+
+   Then check that it appears on Telemetry/Endpoints, that a report from its app arrives, and that quarantine blocks the office PC but not the internet. Restore afterwards. Fix whatever breaks.
+2. **Per-laptop keys (phase 2).** Today every laptop shares one telemetry key. Add one-time enrolment codes that IT creates on the website; each laptop swaps its code for its own key, and IT can revoke one laptop without touching the others. Needs an Enroll/Revoke UI on the website.
+3. **"Remove laptop" button** on the website's Endpoints page, next to Quarantine, with a confirmation step. The API already exists.
+4. **Mac agent.** Macs only send a heartbeat today (no quarantine). A real agent would forward events and quarantine using the Mac firewall (`pf`). Needs a Mac to test on.
+5. **Signed installer.** SmartScreen warns about the unsigned setup. Needs a code-signing certificate (paid); the user decides.
+6. Later phases from the rollout plan:
+   - offices and network context, offline queue;
+   - Postgres, job workers, SSO, signed commands;
+   - one digital twin per office.
+
+## Working rules for this repo
+
+- The repo is **public** and **synced with Lovable**. Never force-push, rebase, amend or squash pushed commits. Keep `main` working.
+- Commit only when asked, then push to `main`. Pushing needs `git -c credential.helper= -c "credential.helper=!gh auth git-credential" push origin main` (gh is signed in; plain `git push` has no credentials).
+- Never print or commit secrets: check diffs against the values in `.defendnet-secrets.cmd` before committing.
+- Agent code must stay **C# 5**: no `$""`, `?.`, `nameof`, `=>` members, auto-property initialisers. It is built with the .NET Framework compiler; there is no .NET SDK on this PC.
+- Python: use `.runtime-python310\python.exe`; import `torch` before anything that imports sklearn.
+- Put temporary files, caches and builds on the **D:** drive; C: is nearly full.
+- An elevated setup window left open locks `dist\DefendNetSetup.exe`. Close old setup windows before building or updating.
